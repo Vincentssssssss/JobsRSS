@@ -15,8 +15,11 @@ WORKDIR /app
 COPY requirements.txt /app/requirements.txt
 RUN python -m pip install --no-cache-dir --retries 5 --timeout 120 -r /app/requirements.txt
 RUN if [ "$INSTALL_PLAYWRIGHT" = "1" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends libatomic1 && \
       python -m pip install --no-cache-dir --retries 5 --timeout 120 playwright==1.66.0 && \
-      PLAYWRIGHT_DOWNLOAD_HOST="${PLAYWRIGHT_DOWNLOAD_HOST}" python -m playwright install --with-deps chromium; \
+      if [ -n "$PLAYWRIGHT_DOWNLOAD_HOST" ]; then export PLAYWRIGHT_DOWNLOAD_HOST; else unset PLAYWRIGHT_DOWNLOAD_HOST; fi && \
+      python -m playwright install --with-deps chromium && \
+      rm -rf /var/lib/apt/lists/*; \
     fi
 
 COPY . /app
