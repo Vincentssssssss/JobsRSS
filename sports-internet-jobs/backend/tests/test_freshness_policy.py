@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.collectors.base import BaseCollector, CollectorMeta
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.db.session import Base
 from app.models.job import Job
 from app.pipeline import (
@@ -47,8 +47,18 @@ def db():
         yield session
 
 
+@pytest.fixture()
+def age_limits(monkeypatch):
+    monkeypatch.setenv("JOB_MAX_AGE_DAYS", "60")
+    monkeypatch.setenv("JOB_MAX_AGE_UNDATED_DAYS", "90")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 def _settings(**overrides) -> Settings:
-    return Settings(_env_file=None, **overrides)
+    values = {"job_max_age_days": 60, "job_max_age_undated_days": 90, **overrides}
+    return Settings(_env_file=None, **values)
 
 
 def _row(source_job_id: str, *, source="official_acme", posted_days=None, first_seen_days=5,
@@ -140,7 +150,7 @@ def test_zero_disables_each_max_age_rule(db):
     assert set(_statuses(db).values()) == {"active"}
 
 
-def test_ingest_does_not_reopen_or_insert_outdated_postings(db):
+def test_ingest_does_not_reopen_or_insert_outdated_postings(db, age_limits):
     existing = _row("old-dated", posted_days=75, first_seen_days=75, last_seen_days=1)
     existing.status = "closed"
     db.add(existing)
@@ -162,7 +172,7 @@ def test_ingest_does_not_reopen_or_insert_outdated_postings(db):
     }
 
 
-def test_reposted_job_with_a_fresh_date_comes_back(db):
+def test_reposted_job_with_a_fresh_date_comes_back(db, age_limits):
     existing = _row("reposted", posted_days=75, first_seen_days=75, last_seen_days=1)
     existing.status = "closed"
     db.add(existing)
@@ -173,7 +183,7 @@ def test_reposted_job_with_a_fresh_date_comes_back(db):
     assert _statuses(db) == {"reposted": "active"}
 
 
-def test_undated_row_keeps_its_first_seen_age_across_sightings(db):
+def test_undated_row_keeps_its_first_seen_age_across_sightings(db, age_limits):
     db.add(_row("evergreen", posted_days=None, first_seen_days=95, last_seen_days=0))
     db.commit()
 

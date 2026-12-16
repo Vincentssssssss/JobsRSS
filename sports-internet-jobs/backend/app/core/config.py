@@ -85,8 +85,8 @@ class Settings(BaseSettings):
         ]
     )
 
-    job_max_age_days: int = 60
-    job_max_age_undated_days: int = 90
+    job_max_age_days: int = 0
+    job_max_age_undated_days: int = 0
 
     digest_email_enabled: bool = False
     digest_email_smtp_host: Optional[str] = None

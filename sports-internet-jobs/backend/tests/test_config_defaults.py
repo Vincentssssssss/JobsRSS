@@ -27,8 +27,8 @@ def test_defaults_target_mainland_sports_and_internet_roles(monkeypatch):
     assert "Hong Kong" not in settings.llm_target_profile
     assert "http://localhost:3000" in settings.allowed_origins
     assert "http://127.0.0.1:3000" in settings.allowed_origins
-    assert settings.job_max_age_days == 60
-    assert settings.job_max_age_undated_days == 90
+    assert settings.job_max_age_days == 0
+    assert settings.job_max_age_undated_days == 0
     assert settings.llm_request_max_retries == 2
     assert settings.llm_request_retry_backoff_seconds == 1.5
     assert settings.llm_abort_after_consecutive_failures == 8
