@@ -14,7 +14,7 @@ def test_defaults_target_mainland_sports_and_internet_roles(monkeypatch):
     assert APP_VERSION == "0.1.0"
     assert settings.official_sources_enabled is True
     assert settings.enabled_sources == ""
-    assert settings.disabled_sources == ""
+    assert settings.disabled_sources == "anta_stores,fila_stores"
     assert settings.official_source_interval_minutes == 360
     assert settings.official_source_stagger_seconds == 20
     assert settings.official_source_stale_after_days == 21

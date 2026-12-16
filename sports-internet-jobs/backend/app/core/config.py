@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # Comma-separated source ids (see GET /sources/official). ENABLED_SOURCES,
     # when set, is an allow-list; DISABLED_SOURCES always wins.
     enabled_sources: str = ""
-    disabled_sources: str = ""
+    disabled_sources: str = "anta_stores,fila_stores"
     official_source_interval_minutes: int = 360
     official_source_stagger_seconds: int = 20
     official_source_timeout_seconds: int = 30

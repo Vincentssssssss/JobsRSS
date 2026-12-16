@@ -6,11 +6,53 @@ from app.official.collectors.feishu_jobs import (
     ByteDanceOfficialCollector,
     XiaomiOfficialCollector,
 )
+from app.official.collectors.anta_group import (
+    AmerSportsChinaCollector,
+    AntaStoresCollector,
+    FilaStoresCollector,
+)
+from app.official.collectors.china_sports import (
+    BeneunderOfficialCollector,
+    Brand361OfficialCollector,
+    DongqiudiOfficialCollector,
+    ErkeOfficialCollector,
+    HupuOfficialCollector,
+    KailasOfficialCollector,
+    KeepOfficialCollector,
+    LeFitOfficialCollector,
+    LiNingOfficialCollector,
+    PeakOfficialCollector,
+    PelliotOfficialCollector,
+    PouShengOfficialCollector,
+    QiaodanOfficialCollector,
+    SuperMonkeyOfficialCollector,
+    TopsportsOfficialCollector,
+    XtepOfficialCollector,
+)
 from app.official.collectors.moka import AntaOfficialCollector
 from app.official.collectors.tencent import TencentOfficialCollector
 
 OFFICIAL_COLLECTOR_FACTORIES: Dict[str, Callable[[], BaseCollector]] = {
     "anta": AntaOfficialCollector,
+    "anta_stores": AntaStoresCollector,
+    "fila_stores": FilaStoresCollector,
+    "amer_sports_cn": AmerSportsChinaCollector,
+    "li_ning": LiNingOfficialCollector,
+    "xtep": XtepOfficialCollector,
+    "brand_361": Brand361OfficialCollector,
+    "peak": PeakOfficialCollector,
+    "erke": ErkeOfficialCollector,
+    "qiaodan": QiaodanOfficialCollector,
+    "topsports": TopsportsOfficialCollector,
+    "pou_sheng": PouShengOfficialCollector,
+    "keep": KeepOfficialCollector,
+    "hupu": HupuOfficialCollector,
+    "dongqiudi": DongqiudiOfficialCollector,
+    "lefit": LeFitOfficialCollector,
+    "supermonkey": SuperMonkeyOfficialCollector,
+    "kailas": KailasOfficialCollector,
+    "pelliot": PelliotOfficialCollector,
+    "beneunder": BeneunderOfficialCollector,
     "alibaba": AlibabaOfficialCollector,
     "bytedance": ByteDanceOfficialCollector,
     "tencent": TencentOfficialCollector,

@@ -59,11 +59,11 @@ def test_every_interval_job_first_runs_at_boot(source_settings):
             job for job in scheduler.get_jobs() if job.func is not run_daily_digest_job
         ]
         # LLM rerank and the freshness sweep, plus one job per collector.
-        assert len(interval_jobs) == 2 + len(OFFICIAL_COLLECTOR_FACTORIES)
+        assert len(interval_jobs) == 2 + len(runner.enabled_source_ids())
         for job in interval_jobs:
             assert job.next_run_time <= latest_first_run, job.name
         assert _collector_job_ids(scheduler) == {
-            f"official_{source_id}" for source_id in OFFICIAL_COLLECTOR_FACTORIES
+            f"official_{source_id}" for source_id in runner.enabled_source_ids()
         }
     finally:
         scheduler.shutdown(wait=False)
