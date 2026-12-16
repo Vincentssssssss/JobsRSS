@@ -29,10 +29,44 @@ from app.official.collectors.china_sports import (
     TopsportsOfficialCollector,
     XtepOfficialCollector,
 )
+from app.official.collectors.avature import LululemonOfficialCollector
+from app.official.collectors.eightfold import OnRunningOfficialCollector
 from app.official.collectors.moka import AntaOfficialCollector
+from app.official.collectors.sports_brands import (
+    DecathlonOfficialCollector,
+    SkechersOfficialCollector,
+)
+from app.official.collectors.successfactors import (
+    AdidasOfficialCollector,
+    AsicsOfficialCollector,
+    UnderArmourOfficialCollector,
+)
+from app.official.collectors.workday import (
+    ColumbiaOfficialCollector,
+    ConverseOfficialCollector,
+    DeckersOfficialCollector,
+    NewBalanceOfficialCollector,
+    NikeOfficialCollector,
+    PumaOfficialCollector,
+    VfOfficialCollector,
+)
 from app.official.collectors.tencent import TencentOfficialCollector
 
 OFFICIAL_COLLECTOR_FACTORIES: Dict[str, Callable[[], BaseCollector]] = {
+    "nike": NikeOfficialCollector,
+    "converse": ConverseOfficialCollector,
+    "adidas": AdidasOfficialCollector,
+    "puma": PumaOfficialCollector,
+    "under_armour": UnderArmourOfficialCollector,
+    "asics": AsicsOfficialCollector,
+    "new_balance": NewBalanceOfficialCollector,
+    "skechers": SkechersOfficialCollector,
+    "lululemon": LululemonOfficialCollector,
+    "on_running": OnRunningOfficialCollector,
+    "decathlon": DecathlonOfficialCollector,
+    "deckers": DeckersOfficialCollector,
+    "vf": VfOfficialCollector,
+    "columbia": ColumbiaOfficialCollector,
     "anta": AntaOfficialCollector,
     "anta_stores": AntaStoresCollector,
     "fila_stores": FilaStoresCollector,

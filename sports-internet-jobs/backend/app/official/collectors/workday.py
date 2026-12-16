@@ -29,6 +29,9 @@ WORKDAY_USER_AGENT = (
 WORKDAY_FALLBACK_SEARCH_TEXTS = ("China", "Shanghai")
 
 _CHINA_TEXT = re.compile(r"china|中国|\bprc\b|\bcn\b", re.IGNORECASE)
+_NOT_MAINLAND = re.compile(
+    r"hong\s*kong|kowloon|macau|macao|taiwan|taipei|香港|澳门|台湾|臺灣", re.IGNORECASE
+)
 _CJK = re.compile(r"[\u3400-\u9fff]")
 _DAYS_AGO = re.compile(r"(\d+)\+?\s*days?\s+ago", re.IGNORECASE)
 _CONFIRMED = {
@@ -259,6 +262,14 @@ def parse_workday_job(
         # "3 Locations" says nothing about where; the China facet does.
         location = fallback_location if re.fullmatch(r"\d+\s+locations?", listed, re.I) else listed
     location = location or fallback_location or "Unknown"
+    country = str((info.get("country") or {}).get("descriptor") or "")
+    # Site names like "PGS China Office" or "ASIA > CHN > Zhong Shan > ..." name
+    # no city the classifier knows; the posting's country still says China.
+    if (
+        classify_official_location(location) == LocationCategory.EXCLUDED
+        and _is_china_country(country)
+    ):
+        location = f"{location} / {country}"
     description = BeautifulSoup(str(info.get("jobDescription") or ""), "html.parser").get_text(
         "\n", strip=True
     )
@@ -298,9 +309,9 @@ def _flatten_facets(facets: Iterable[Dict[str, Any]]) -> Iterable[Dict[str, Any]
 
 
 def _is_china_country(descriptor: str) -> bool:
-    return bool(_CHINA_TEXT.search(descriptor)) and (
-        classify_official_location(descriptor) != LocationCategory.EXCLUDED
-    )
+    """"China", "China Mainland", "Baotou, China Mainland" (a city the location
+    classifier does not know) but not "Hong Kong, China" or "Taiwan, China"."""
+    return bool(_CHINA_TEXT.search(descriptor)) and not _NOT_MAINLAND.search(descriptor)
 
 
 def _is_mainland_place(descriptor: str) -> bool:
