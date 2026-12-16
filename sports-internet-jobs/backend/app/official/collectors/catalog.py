@@ -29,7 +29,25 @@ from app.official.collectors.china_sports import (
     TopsportsOfficialCollector,
     XtepOfficialCollector,
 )
+from app.official.collectors.ant_group import AntGroupOfficialCollector
 from app.official.collectors.avature import LululemonOfficialCollector
+from app.official.collectors.beisen_keyword import (
+    ChinaUmsOfficialCollector,
+    DingdongOfficialCollector,
+    HuifuOfficialCollector,
+    ShouqianbaOfficialCollector,
+)
+from app.official.collectors.bilibili import BilibiliOfficialCollector
+from app.official.collectors.dewu import DewuOfficialCollector
+from app.official.collectors.migu import MiguOfficialCollector
+from app.official.collectors.moka_keyword import (
+    LianlianOfficialCollector,
+    SheinOfficialCollector,
+    VipshopOfficialCollector,
+)
+from app.official.collectors.netease import NetEaseOfficialCollector
+from app.official.collectors.trip_com import TripComOfficialCollector
+from app.official.collectors.xiaohongshu import XiaohongshuOfficialCollector
 from app.official.collectors.eightfold import OnRunningOfficialCollector
 from app.official.collectors.moka import AntaOfficialCollector
 from app.official.collectors.sports_brands import (
@@ -53,6 +71,20 @@ from app.official.collectors.workday import (
 from app.official.collectors.tencent import TencentOfficialCollector
 
 OFFICIAL_COLLECTOR_FACTORIES: Dict[str, Callable[[], BaseCollector]] = {
+    "dewu": DewuOfficialCollector,
+    "vipshop": VipshopOfficialCollector,
+    "xiaohongshu": XiaohongshuOfficialCollector,
+    "shein": SheinOfficialCollector,
+    "dingdong": DingdongOfficialCollector,
+    "netease": NetEaseOfficialCollector,
+    "bilibili": BilibiliOfficialCollector,
+    "trip_com": TripComOfficialCollector,
+    "migu": MiguOfficialCollector,
+    "ant_group": AntGroupOfficialCollector,
+    "lianlian": LianlianOfficialCollector,
+    "shouqianba": ShouqianbaOfficialCollector,
+    "huifu": HuifuOfficialCollector,
+    "chinaums": ChinaUmsOfficialCollector,
     "nike": NikeOfficialCollector,
     "converse": ConverseOfficialCollector,
     "adidas": AdidasOfficialCollector,
