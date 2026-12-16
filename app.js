@@ -1,19 +1,23 @@
 const API = "https://api.frankfurter.dev/v2/rates";
-const STORAGE_KEY = "cny-fx-settings-v1";
-const CACHE_KEY = "cny-fx-last-payload-v1";
+const GOLD_API = "https://api.gold-api.com/price/XAU";
+const STORAGE_KEY = "cny-fx-settings-v2";
+const CACHE_KEY = "cny-fx-last-payload-v2";
+const GOLD_HISTORY_KEY = "cny-fx-gold-history-v1";
+const OZ_TO_G = 31.1034768;
 
 const CATALOG = [
   { code: "USD", name: "美元", unit: 1 },
+  { code: "AUD", name: "澳元", unit: 1 },
+  { code: "NZD", name: "新西兰元", unit: 1 },
   { code: "EUR", name: "欧元", unit: 1 },
   { code: "JPY", name: "日元", unit: 100 },
+  { code: "GOLD", name: "黄金", unit: 1 },
   { code: "GBP", name: "英镑", unit: 1 },
   { code: "HKD", name: "港币", unit: 1 },
-  { code: "AUD", name: "澳元", unit: 1 },
   { code: "CAD", name: "加元", unit: 1 },
   { code: "CHF", name: "瑞郎", unit: 1 },
   { code: "SGD", name: "新加坡元", unit: 1 },
   { code: "KRW", name: "韩元", unit: 100 },
-  { code: "NZD", name: "新西兰元", unit: 1 },
   { code: "THB", name: "泰铢", unit: 1 },
   { code: "MYR", name: "林吉特", unit: 1 },
   { code: "TWD", name: "新台币", unit: 1 },
@@ -36,20 +40,7 @@ const CATALOG = [
   { code: "CNH", name: "离岸人民币", unit: 1 },
 ];
 
-const DEFAULT_CODES = [
-  "USD",
-  "EUR",
-  "JPY",
-  "GBP",
-  "HKD",
-  "AUD",
-  "CAD",
-  "CHF",
-  "SGD",
-  "KRW",
-  "NZD",
-  "THB",
-];
+const DEFAULT_CODES = ["USD", "AUD", "NZD", "EUR", "JPY", "GOLD", "GBP", "HKD"];
 
 const state = {
   settings: loadSettings(),
@@ -57,6 +48,8 @@ const state = {
   stale: false,
   loading: false,
 };
+
+saveSettings();
 
 const els = {
   grid: document.getElementById("grid"),
@@ -81,12 +74,22 @@ function uniqueCatalog() {
   });
 }
 
+function ensureCore(selected) {
+  const core = ["USD", "AUD", "NZD", "EUR", "JPY", "GOLD"];
+  const set = new Set(selected);
+  for (const code of core) set.add(code);
+  const rest = uniqueCatalog()
+    .map((item) => item.code)
+    .filter((code) => set.has(code) && !core.includes(code));
+  return [...core, ...rest];
+}
+
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (saved && Array.isArray(saved.selected) && saved.selected.length) {
       return {
-        selected: saved.selected,
+        selected: ensureCore(saved.selected),
         range: Number(saved.range) === 7 || Number(saved.range) === 90 ? Number(saved.range) : 30,
         sort: ["default", "up", "down"].includes(saved.sort) ? saved.sort : "default",
       };
@@ -203,17 +206,23 @@ function renderCards() {
   const visible = sortRows(state.rows.filter((row) => state.settings.selected.includes(row.code)));
   els.grid.innerHTML = visible
     .map((row) => {
-      const unitLabel = row.unit === 1 ? `1 ${row.name}` : `${row.unit} ${row.name}`;
+      const unitLabel =
+        row.code === "GOLD"
+          ? "元/克 · 国际金价折算"
+          : row.unit === 1
+            ? `1 ${row.name} = 人民币`
+            : `${row.unit} ${row.name} = 人民币`;
+      const pair = row.code === "GOLD" ? "GOLD · CNY/g" : `${row.code} / CNY`;
       return `<button class="card" type="button" data-code="${row.code}">
         <div class="card-top">
           <div>
             <p class="pair-name">${row.name}</p>
-            <p class="pair-code">${row.code} / CNY</p>
+            <p class="pair-code">${pair}</p>
           </div>
           <div class="delta ${deltaClass(row.change)}">${formatPct(row.change)}</div>
         </div>
         <p class="price">${formatPrice(row.current)}</p>
-        <p class="unit">${unitLabel} = 人民币</p>
+        <p class="unit">${unitLabel}${row.asOf ? ` · ${row.asOf}` : ""}</p>
         ${sparkline(row.window.map((point) => point.value), 280, 44)}
       </button>`;
     })
@@ -254,9 +263,17 @@ function showDetail(code) {
     return { days, ...stats, high, low };
   });
   els.detailTitle.textContent = `${row.name} ${row.code}`;
+  const unit =
+    row.code === "GOLD"
+      ? `元/克 · ${row.asOf || ""}`
+      : `${row.unit === 1 ? `1 ${row.name}` : `${row.unit} ${row.name}`} = 人民币 · ${row.asOf || ""}`;
+  const note =
+    row.code === "GOLD"
+      ? "黄金用国际现货美元价 × 美元兑人民币，再换成元/克。手机可直接打开，不依赖电脑。历史点会在你每次打开时慢慢积累。"
+      : "区间最高与最低来自各国央行参考价，适合看趋势，不是券商成交价。";
   els.detailBody.innerHTML = `
     <p class="price">${formatPrice(row.current)}</p>
-    <p class="unit">${row.unit === 1 ? `1 ${row.name}` : `${row.unit} ${row.name}`} = 人民币 · ${row.asOf || ""}</p>
+    <p class="unit">${unit}</p>
     ${sparkline(row.series.map((point) => point.value), 480, 160).replace('class="spark"', 'class="spark big-spark"')}
     <div class="stats">
       ${ranges
@@ -268,7 +285,7 @@ function showDetail(code) {
         )
         .join("")}
     </div>
-    <p class="note">区间最高 ${formatPrice(ranges[1].high)}，最低 ${formatPrice(ranges[1].low)}。这是各国央行参考价拼出来的日频数据，适合每天看趋势，不是券商成交价。</p>
+    <p class="note">区间最高 ${formatPrice(ranges[1].high)}，最低 ${formatPrice(ranges[1].low)}。${note}</p>
   `;
   openSheet("detail");
 }
@@ -286,6 +303,7 @@ function deriveRows(payload) {
     grouped.get(row.quote).push(row);
   }
   return uniqueCatalog()
+    .filter((item) => item.code !== "GOLD")
     .map((item) => {
       const series = invertSeries((grouped.get(item.code) || []).sort((a, b) => a.date.localeCompare(b.date)), item.unit);
       const stats = changeVs(series, state.settings.range);
@@ -299,21 +317,69 @@ function deriveRows(payload) {
 }
 
 async function fetchRates() {
-  const quotes = uniqueCatalog().map((item) => item.code).join(",");
+  const quotes = uniqueCatalog()
+    .map((item) => item.code)
+    .filter((code) => code !== "GOLD")
+    .join(",");
   const url = `${API}?from=${daysAgo(120)}&base=CNY&quotes=${quotes}`;
   const response = await fetch(url);
   if (!response.ok) throw new Error("行情接口暂时不可用");
   return response.json();
 }
 
-function usePayload(payload, stale) {
+function rememberGold(price, day) {
+  let history = [];
+  try {
+    history = JSON.parse(localStorage.getItem(GOLD_HISTORY_KEY) || "[]");
+  } catch {
+    history = [];
+  }
+  if (!Array.isArray(history)) history = [];
+  history = history.filter((point) => point && point.date !== day);
+  history.push({ date: day, value: price });
+  history.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  history = history.slice(-120);
+  try {
+    localStorage.setItem(GOLD_HISTORY_KEY, JSON.stringify(history));
+  } catch {
+    /* ignore */
+  }
+  return history.map((point) => ({ date: point.date, value: point.value }));
+}
+
+async function fetchGoldRow(cnyPerUsd) {
+  if (!Number.isFinite(cnyPerUsd) || cnyPerUsd <= 0) return null;
+  const response = await fetch(GOLD_API, { cache: "no-store" });
+  if (!response.ok) throw new Error("黄金接口暂时不可用");
+  const data = await response.json();
+  const usdPerOz = Number(data.price);
+  if (!Number.isFinite(usdPerOz) || usdPerOz <= 0) return null;
+  const price = (usdPerOz * cnyPerUsd) / OZ_TO_G;
+  const day = isoDate(data.updatedAt ? new Date(data.updatedAt) : new Date());
+  const series = rememberGold(price, day);
+  const stats = changeVs(series, state.settings.range);
+  return {
+    code: "GOLD",
+    name: "黄金",
+    unit: 1,
+    series,
+    ...stats,
+    asOf: day,
+  };
+}
+
+function usePayload(payload, stale, goldRow = null) {
   state.stale = stale;
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), payload }));
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({ savedAt: Date.now(), payload, goldRow })
+    );
   } catch {
     /* ignore quota */
   }
-  state.rows = deriveRows(payload);
+  const rows = deriveRows(payload);
+  state.rows = goldRow ? [...rows, goldRow] : rows;
   const asOf = state.rows.reduce((latest, row) => (row.asOf > latest ? row.asOf : latest), "");
   renderMeta(asOf);
   renderCards();
@@ -327,14 +393,23 @@ async function refresh(forceNetwork = true) {
   try {
     if (!forceNetwork) {
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      if (cached?.payload) usePayload(cached.payload, true);
+      if (cached?.payload) usePayload(cached.payload, true, cached.goldRow || null);
     }
     const payload = await fetchRates();
-    usePayload(payload, false);
+    const fxRows = deriveRows(payload);
+    const usd = fxRows.find((row) => row.code === "USD");
+    let goldRow = null;
+    try {
+      goldRow = await fetchGoldRow(usd?.current);
+    } catch {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      goldRow = cached?.goldRow || null;
+    }
+    usePayload(payload, false, goldRow);
   } catch (error) {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
     if (cached?.payload) {
-      usePayload(cached.payload, true);
+      usePayload(cached.payload, true, cached.goldRow || null);
       els.meta.textContent = `无法刷新，先看上次数据。${error.message}`;
     } else {
       els.meta.textContent = `加载失败：${error.message}`;
@@ -364,7 +439,7 @@ function bindEvents() {
       saveSettings();
       applyRangeButtons();
       const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-      if (cached?.payload) usePayload(cached.payload, state.stale);
+      if (cached?.payload) usePayload(cached.payload, state.stale, cached.goldRow || null);
     });
   });
   els.grid.addEventListener("click", (event) => {
