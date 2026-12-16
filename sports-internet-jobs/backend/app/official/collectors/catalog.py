@@ -39,6 +39,9 @@ from app.official.collectors.beisen_keyword import (
 )
 from app.official.collectors.bilibili import BilibiliOfficialCollector
 from app.official.collectors.dewu import DewuOfficialCollector
+from app.official.collectors.jd import JDOfficialCollector
+from app.official.collectors.kuaishou import KuaishouOfficialCollector
+from app.official.collectors.meituan import MeituanOfficialCollector
 from app.official.collectors.migu import MiguOfficialCollector
 from app.official.collectors.moka_keyword import (
     LianlianOfficialCollector,
@@ -46,6 +49,7 @@ from app.official.collectors.moka_keyword import (
     VipshopOfficialCollector,
 )
 from app.official.collectors.netease import NetEaseOfficialCollector
+from app.official.collectors.pdd import PddOfficialCollector
 from app.official.collectors.trip_com import TripComOfficialCollector
 from app.official.collectors.xiaohongshu import XiaohongshuOfficialCollector
 from app.official.collectors.eightfold import OnRunningOfficialCollector
@@ -71,6 +75,10 @@ from app.official.collectors.workday import (
 from app.official.collectors.tencent import TencentOfficialCollector
 
 OFFICIAL_COLLECTOR_FACTORIES: Dict[str, Callable[[], BaseCollector]] = {
+    "jd": JDOfficialCollector,
+    "pdd": PddOfficialCollector,
+    "meituan": MeituanOfficialCollector,
+    "kuaishou": KuaishouOfficialCollector,
     "dewu": DewuOfficialCollector,
     "vipshop": VipshopOfficialCollector,
     "xiaohongshu": XiaohongshuOfficialCollector,

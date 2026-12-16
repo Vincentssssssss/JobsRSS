@@ -57,7 +57,10 @@ def parse_job51_jobs(payload: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], int
         company = str(item.get("fullCompanyName") or item.get("companyName") or "").strip()
         if not job_id or not title or not company:
             continue
-        location = str(item.get("jobAreaString") or "").strip()
+        area = item.get("jobAreaLevelDetail") or {}
+        location = str(item.get("jobAreaString") or "").strip() or join_parts(
+            area.get("cityString") or area.get("provinceString"), area.get("districtString"), sep="·"
+        )
         description = join_parts(
             join_parts(
                 item.get("provideSalaryString") and f"薪资 {item['provideSalaryString']}",
@@ -145,7 +148,9 @@ class Job51Collector(JobBoardCollector):
         try:
             with session.expect_response(is_result, timeout=timeout_ms) as info:
                 if page == 0:
-                    session.goto(job51_search_url(keyword, city_code), timeout=timeout_ms)
+                    session.goto(
+                        job51_search_url(keyword, city_code), wait_until="commit", timeout=timeout_ms
+                    )
                 else:
                     session.locator("button.btn-next").first.click(timeout=timeout_ms)
             payload = info.value.json()

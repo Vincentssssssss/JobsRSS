@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     official_source_interval_minutes: int = 360
     official_source_stagger_seconds: int = 20
     official_source_timeout_seconds: int = 30
-    official_source_max_jobs_per_source: int = 2000
+    official_source_max_jobs_per_source: int = 5000
     official_source_max_pages_per_source: int = 100
     official_source_stale_after_days: int = 21
     official_source_verify_tls: bool = True

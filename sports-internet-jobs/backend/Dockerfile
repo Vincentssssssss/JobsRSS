@@ -2,6 +2,9 @@ ARG PYTHON_IMAGE=python:3.12-slim
 FROM ${PYTHON_IMAGE}
 
 ARG PIP_INDEX_URL=https://pypi.org/simple
+# PDD and 51job need a headless Chromium; set INSTALL_PLAYWRIGHT=0 to skip it.
+ARG INSTALL_PLAYWRIGHT=1
+ARG PLAYWRIGHT_DOWNLOAD_HOST=
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_INDEX_URL=${PIP_INDEX_URL} \
@@ -11,6 +14,10 @@ WORKDIR /app
 
 COPY requirements.txt /app/requirements.txt
 RUN python -m pip install --no-cache-dir --retries 5 --timeout 120 -r /app/requirements.txt
+RUN if [ "$INSTALL_PLAYWRIGHT" = "1" ]; then \
+      python -m pip install --no-cache-dir --retries 5 --timeout 120 playwright==1.66.0 && \
+      PLAYWRIGHT_DOWNLOAD_HOST="${PLAYWRIGHT_DOWNLOAD_HOST}" python -m playwright install --with-deps chromium; \
+    fi
 
 COPY . /app
 

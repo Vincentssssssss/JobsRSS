@@ -1,16 +1,31 @@
-from typing import Any, Dict, List
+import logging
+from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin
 
 import httpx
 
 from app.core.config import get_settings
-from app.official.collectors.base import CHINA_TIMEZONE, OfficialCollectorBase
+from app.official.collectors.base import CHINA_TIMEZONE, OfficialCollectorBase, interleave_capped
 from app.official.location import LocationCategory, classify_official_location
 from app.official.registry import get_official_source
+from app.profile import search_keywords
+
+logger = logging.getLogger(__name__)
+
+FEISHU_PAGE_SIZE = 100
 
 
 class FeishuJobsOfficialCollector(OfficialCollectorBase):
+    """Feishu (Lark) Hire career portals, filtered by title and location.
+
+    The portal keyword search is fuzzy (策略 or 数据分析 alone match about half
+    of ByteDance's ~9,500 social roles), so one search per profile keyword costs
+    ~3x the calls of sweeping the list and finds fewer roles. With search_all
+    the list is swept once (empty keyword) instead. The location filter is left
+    empty so every city is searched; mainland filtering is client-side."""
+
     naive_timezone = CHINA_TIMEZONE
+    search_all = True
 
     def __init__(
         self,
@@ -34,9 +49,81 @@ class FeishuJobsOfficialCollector(OfficialCollectorBase):
 
     def fetch_raw(self) -> List[Dict[str, Any]]:
         settings = get_settings()
+        groups: List[List[Dict[str, Any]]] = []
+        keywords = [""] if self.search_all else search_keywords()
+        failures: List[Exception] = []
+        with self._client() as client:
+            for keyword in keywords:
+                try:
+                    groups.append(self._search(client, keyword))
+                except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+                    failures.append(exc)
+                    logger.warning("%s search %r failed: %s", self.company, keyword, exc)
+        if keywords and len(failures) == len(keywords):
+            raise failures[-1]
+        return interleave_capped(
+            groups,
+            settings.official_source_max_jobs_per_source,
+            key=lambda job: job["source_job_id"],
+        )
+
+    def _search(self, client: httpx.Client, keyword: str) -> List[Dict[str, Any]]:
+        settings = get_settings()
         jobs: List[Dict[str, Any]] = []
-        page_size = min(settings.official_source_max_jobs_per_source, 100)
-        with httpx.Client(
+        total: Optional[int] = None
+        for page in range(settings.official_source_max_pages_per_source):
+            offset = page * FEISHU_PAGE_SIZE
+            if len(jobs) >= settings.official_source_max_jobs_per_source or (
+                total is not None and offset >= total
+            ):
+                break
+            try:
+                payload = self._fetch_page(client, keyword, offset)
+            except (httpx.HTTPError, RuntimeError, ValueError) as exc:
+                if page == 0:
+                    raise
+                logger.warning("%s search %r at offset %s failed: %s", self.company, keyword, offset, exc)
+                break
+            data = payload.get("data") or {}
+            total = data.get("count")
+            items = data.get("job_post_list") or []
+            jobs.extend(
+                job
+                for job in parse_feishu_jobs(
+                    payload,
+                    company=self.company,
+                    source_root=self.api_root,
+                    detail_path=self.detail_path,
+                )
+                if self.accepts(job["title"], job["location"])
+            )
+            if len(items) < FEISHU_PAGE_SIZE:
+                break
+        return jobs
+
+    def _fetch_page(self, client: httpx.Client, keyword: str, offset: int) -> Dict[str, Any]:
+        response = client.post(
+            urljoin(self.api_root, "/api/v1/search/job/posts"),
+            json={
+                "keyword": keyword,
+                "limit": FEISHU_PAGE_SIZE,
+                "offset": offset,
+                "portal_type": 3,
+                "portal_entrance": 1,
+                "language": "zh",
+                "recruitment_id_list": [self.recruitment_id] if self.recruitment_id else [],
+                "location_code_list": [],
+            },
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("code") not in (None, 0):
+            raise RuntimeError(f"Feishu search error {payload.get('code')}: {payload.get('message')}")
+        return payload
+
+    def _client(self) -> httpx.Client:
+        settings = get_settings()
+        return httpx.Client(
             timeout=settings.official_source_timeout_seconds,
             verify=settings.official_source_verify_tls,
             headers={
@@ -49,53 +136,28 @@ class FeishuJobsOfficialCollector(OfficialCollectorBase):
                 "portal-platform": "pc",
                 **self.portal_headers,
             },
-        ) as client:
-            offsets = list(
-                range(
-                    0,
-                    settings.official_source_max_jobs_per_source,
-                    page_size,
-                )
-            )[: settings.official_source_max_pages_per_source]
-            for offset in offsets:
-                response = client.post(
-                    urljoin(self.api_root, "/api/v1/search/job/posts"),
-                    json={
-                        "keyword": "",
-                        "limit": page_size,
-                        "offset": offset,
-                        "portal_type": 3,
-                        "portal_entrance": 1,
-                        "language": "zh",
-                        "recruitment_id_list": [self.recruitment_id],
-                        "location_code_list": ["CT_125"],
-                    },
-                )
-                response.raise_for_status()
-                parsed = parse_feishu_jobs(
-                    response.json(),
-                    company=self.company,
-                    source_root=self.api_root,
-                    detail_path=self.detail_path,
-                )
-                jobs.extend(parsed)
-                if len(parsed) < page_size:
-                    break
-        return jobs[: settings.official_source_max_jobs_per_source]
+        )
+
+
+XIAOMI_ROOT = "https://xiaomi.jobs.f.mioffice.cn"
 
 
 class XiaomiOfficialCollector(FeishuJobsOfficialCollector):
+    # The "index" site holds social (experienced) recruitment; "campus" and
+    # "internship" are the graduate sites this source used to read.
+    retired_source_url_prefixes = (f"{XIAOMI_ROOT}/campus/",)
+
     def __init__(self) -> None:
         super().__init__(
             source_id="xiaomi",
-            api_root="https://xiaomi.jobs.f.mioffice.cn",
-            company="Xiaomi",
-            recruitment_id="201",
+            api_root=XIAOMI_ROOT,
+            company="Xiaomi / 小米",
+            recruitment_id="",
             headers={
-                "portal-channel": "campus",
-                "website-path": "campus",
+                "portal-channel": "office",
+                "website-path": "index",
             },
-            detail_path="/campus/position/{id}/detail",
+            detail_path="/index/position/{id}/detail",
         )
 
 
@@ -104,7 +166,7 @@ class ByteDanceOfficialCollector(FeishuJobsOfficialCollector):
         super().__init__(
             source_id="bytedance",
             api_root="https://jobs.bytedance.com",
-            company="ByteDance",
+            company="ByteDance / 字节跳动",
             recruitment_id="101",
             headers={
                 "portal-channel": "society",
