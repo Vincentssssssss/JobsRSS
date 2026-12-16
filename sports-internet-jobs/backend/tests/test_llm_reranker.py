@@ -27,12 +27,12 @@ class FakeLLMClient:
     model = "qwen-plus"
 
     def evaluate_job(self, job: Job, target_profile: str) -> LLMMatchResult:
-        assert "cybersecurity" in target_profile.lower()
+        assert "e-commerce" in target_profile.lower()
         return LLMMatchResult(
             fit_score=84,
             verdict="strong_fit",
-            role_family="cloud_security",
-            match_reasons=["Strong security ownership scope"],
+            role_family="merchant_operations",
+            match_reasons=["Strong merchant operations scope"],
             reject_reasons=[],
             missing_skills=["CNAPP"],
         )
@@ -68,8 +68,8 @@ def _make_job(
     source_job_id: str,
     match_score: float,
     llm_fit_score=None,
-    description: str = "Responsible for cloud security architecture and threat detection.",
-    title: str = "Cloud Security Engineer",
+    description: str = "负责运动品牌电商平台商家招商与运营。",
+    title: str = "电商运营总监",
     source: str = "official_alibaba",
 ) -> Job:
     now = datetime.now(timezone.utc)
@@ -258,7 +258,7 @@ def test_run_llm_rerank_updates_job_fields():
         llm_min_rule_score=20,
         llm_only_unscored=True,
         llm_max_jobs_per_run=10,
-        llm_target_profile="Cybersecurity architect and cloud security roles",
+        llm_target_profile="Senior e-commerce and merchant operations roles",
     )
 
     with Session(engine) as db:
@@ -273,9 +273,9 @@ def test_run_llm_rerank_updates_job_fields():
         assert stats.failed == 0
         assert stored.llm_fit_score == 84
         assert stored.llm_verdict == "strong_fit"
-        assert stored.llm_role_family == "cloud_security"
+        assert stored.llm_role_family == "merchant_operations"
         assert stored.llm_model == "qwen-plus"
-        assert stored.llm_match_reasons == "Strong security ownership scope"
+        assert stored.llm_match_reasons == "Strong merchant operations scope"
         assert stored.llm_missing_skills == "CNAPP"
         assert stored.llm_last_evaluated_at is not None
 
@@ -287,7 +287,7 @@ def test_run_llm_rerank_respects_score_and_unscored_filters():
         llm_min_rule_score=50,
         llm_only_unscored=True,
         llm_max_jobs_per_run=10,
-        llm_target_profile="Cybersecurity architect and cloud security roles",
+        llm_target_profile="Senior e-commerce and merchant operations roles",
     )
 
     with Session(engine) as db:
@@ -317,7 +317,7 @@ def test_run_llm_rerank_rescores_jobs_with_score_but_no_verdict():
         llm_min_rule_score=0,
         llm_only_unscored=True,
         llm_max_jobs_per_run=10,
-        llm_target_profile="Cybersecurity architect and cloud security roles",
+        llm_target_profile="Senior e-commerce and merchant operations roles",
     )
 
     with Session(engine) as db:
@@ -339,7 +339,7 @@ def test_run_llm_rerank_hard_rejects_early_career_jobs_without_llm_call():
         llm_min_rule_score=0,
         llm_only_unscored=True,
         llm_max_jobs_per_run=10,
-        llm_target_profile="Experienced cybersecurity architect roles only",
+        llm_target_profile="Experienced e-commerce director roles only",
         llm_reject_early_career=True,
     )
 
@@ -377,7 +377,7 @@ def test_run_llm_rerank_rechecks_scored_early_career_jobs_when_only_unscored_tru
         llm_min_rule_score=0,
         llm_only_unscored=True,
         llm_max_jobs_per_run=10,
-        llm_target_profile="Experienced cybersecurity architect roles only",
+        llm_target_profile="Experienced e-commerce director roles only",
         llm_reject_early_career=True,
     )
 
@@ -415,7 +415,7 @@ def test_run_llm_rerank_enforces_early_career_guard_before_network_failures():
         llm_min_rule_score=0,
         llm_only_unscored=False,
         llm_max_jobs_per_run=10,
-        llm_target_profile="Experienced cybersecurity architect roles only",
+        llm_target_profile="Experienced e-commerce director roles only",
         llm_reject_early_career=True,
     )
 
@@ -438,9 +438,9 @@ def test_run_llm_rerank_enforces_early_career_guard_before_network_failures():
                 source_job_id="normal-1",
                 match_score=80,
                 llm_fit_score=None,
-                title="Senior Cloud Security Architect",
-                description="Experienced role focused on cloud security and IAM.",
-                source="linkedin_auth",
+                title="招商运营高级总监",
+                description="十年以上电商平台招商经验。",
+                source="official_liepin",
             )
         )
         db.commit()
@@ -464,15 +464,15 @@ def test_run_llm_rerank_aborts_after_consecutive_failures_threshold():
         llm_min_rule_score=0,
         llm_only_unscored=False,
         llm_max_jobs_per_run=10,
-        llm_target_profile="Experienced cybersecurity architect roles only",
+        llm_target_profile="Experienced e-commerce director roles only",
         llm_reject_early_career=False,
         llm_abort_after_consecutive_failures=2,
     )
 
     with Session(engine) as db:
-        db.add(_make_job(source_job_id="n1", match_score=80, source="linkedin_auth"))
-        db.add(_make_job(source_job_id="n2", match_score=80, source="linkedin_auth"))
-        db.add(_make_job(source_job_id="n3", match_score=80, source="linkedin_auth"))
+        db.add(_make_job(source_job_id="n1", match_score=80, source="official_liepin"))
+        db.add(_make_job(source_job_id="n2", match_score=80, source="official_liepin"))
+        db.add(_make_job(source_job_id="n3", match_score=80, source="official_liepin"))
         db.commit()
 
         stats = run_llm_rerank(db, settings=settings, client=AlwaysFailClient())
@@ -488,7 +488,7 @@ def test_run_llm_rerank_stops_at_first_quota_exhausted_error():
         llm_min_rule_score=0,
         llm_only_unscored=True,
         llm_max_jobs_per_run=10,
-        llm_target_profile="Experienced cybersecurity architect roles only",
+        llm_target_profile="Experienced e-commerce director roles only",
         llm_reject_early_career=False,
         llm_abort_after_consecutive_failures=8,
     )

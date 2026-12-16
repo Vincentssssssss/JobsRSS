@@ -179,4 +179,4 @@ def test_job_output_carries_the_company_category():
         db.commit()
         out = {job.source_job_id: JobOut.model_validate(job) for job in db.query(Job).all()}
         assert out["an"].category == "sports_brand"
-        assert out["lg"].category in ("", None)
+        assert out["lg"].category == ""
