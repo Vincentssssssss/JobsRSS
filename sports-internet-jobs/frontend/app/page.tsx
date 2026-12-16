@@ -28,6 +28,7 @@ type JobCard = {
   country?: string | null;
   cities?: string[];
   location_label?: string;
+  category?: string;
 };
 
 type MarkUpdate = { favorited?: boolean; applied?: boolean };
@@ -57,14 +58,26 @@ type SummaryResponse = {
   by_source: Array<{ source: string; count: number }>;
 };
 
+type OfficialSource = {
+  source_id: string;
+  source_name: string;
+  company: string;
+  category: string;
+  category_label: string;
+  career_url: string;
+  scope: string;
+  operational: boolean;
+  notes?: string;
+  active_jobs: number;
+  active_by_location: Record<string, number>;
+  last_seen_at?: string | null;
+};
+
 type OfficialSourcesResponse = {
   total?: number;
-  sources: Array<{
-    source_id: string;
-    enabled: boolean;
-    operational: boolean;
-    wave?: number;
-  }>;
+  operational?: number;
+  categories?: Record<string, string>;
+  sources: OfficialSource[];
 };
 
 type SourceCountsResponse = {
@@ -88,10 +101,16 @@ type LocationsResponse = {
 const LOCATION_BADGES: Record<string, string> = {
   confirmed_shanghai: "Shanghai",
   confirmed_yangtze_delta: "Jiangsu/Zhejiang",
-  confirmed_hong_kong: "Hong Kong",
-  confirmed_malaysia: "Malaysia",
-  confirmed_southeast_asia: "Southeast Asia",
-  excluded: "Outside target areas",
+};
+
+const CATEGORY_SHORT: Record<string, string> = {
+  sports_brand: "Sports brand",
+  outdoor_brand: "Outdoor",
+  sports_retail: "Sports retail",
+  sports_internet: "Sports internet",
+  internet_platform: "Internet",
+  fintech: "Fintech",
+  job_board: "Job board",
 };
 
 // The location picker's value: "city:<standard name>" or "country:<standard name>".
@@ -264,14 +283,14 @@ function jobDate(job: JobCard): JobDate | null {
     return {
       kind: "First seen",
       value: job.first_seen_at,
-      note: "This source gives no posting date; this is when JobsRSS first collected it.",
+      note: "This source gives no posting date; this is when it was first collected.",
     };
   }
   return null;
 }
 
-const SORT_STORAGE_KEY = "jobsrss.sort";
-const SORT_OPTIONS = ["newest", "ai_score"];
+const SORT_STORAGE_KEY = "sijobs.sort";
+const SORT_OPTIONS = ["relevance", "newest", "ai_score"];
 
 function shortSource(source: string): string {
   return source.replace(/^official_/, "");
@@ -309,13 +328,14 @@ const SAVED_MARK_FILTERS = new Set(["favorited", "applied"]);
 // One AI filter replaces the old precision mode, AI score and rule score trio.
 // "fit" is every strong or possible fit; "off" drops the AI filters entirely.
 type AiLevel = "80" | "70" | "60" | "fit" | "off";
-const DEFAULT_AI_LEVEL: AiLevel = "60";
+// LLM fit scoring is not switched on yet, so the AI filter starts Off.
+const DEFAULT_AI_LEVEL: AiLevel = "off";
 const AI_LEVELS: Array<{ value: AiLevel; label: string; title: string }> = [
   { value: "80", label: "≥ 80", title: "Strong or possible fit, AI score 80 or more" },
   { value: "70", label: "≥ 70", title: "Strong or possible fit, AI score 70 or more" },
-  { value: "60", label: "≥ 60", title: "Strong or possible fit, AI score 60 or more (default)" },
+  { value: "60", label: "≥ 60", title: "Strong or possible fit, AI score 60 or more" },
   { value: "fit", label: "Any fit", title: "Every job the AI rated a strong or possible fit" },
-  { value: "off", label: "Off", title: "No AI filter; set a rule score under More filters" },
+  { value: "off", label: "Off", title: "No AI filter (default until LLM scoring is enabled)" },
 ];
 
 const MARK_CHIPS: Array<{ value: string; label: string }> = [
@@ -326,14 +346,31 @@ const MARK_CHIPS: Array<{ value: string; label: string }> = [
   { value: "not_viewed", label: "Not viewed" },
 ];
 
-const REGION_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "confirmed_shanghai", label: "Confirmed Shanghai" },
-  { value: "confirmed_yangtze_delta", label: "Confirmed Jiangsu/Zhejiang" },
-  { value: "confirmed_hong_kong", label: "Confirmed Hong Kong" },
-  { value: "confirmed_malaysia", label: "Confirmed Malaysia" },
-  { value: "confirmed_southeast_asia", label: "Confirmed Southeast Asia" },
-  { value: "unclassified", label: "Unclassified" },
-  { value: "excluded", label: "Outside target areas" },
+// Region chips; values are comma-separated location categories.
+const REGION_CHIPS: Array<{ value: string; label: string; title: string }> = [
+  { value: "", label: "All mainland", title: "Every mainland China job" },
+  { value: "confirmed_shanghai", label: "上海", title: "Shanghai" },
+  { value: "confirmed_shanghai,confirmed_yangtze_delta", label: "江浙沪", title: "Shanghai, Jiangsu and Zhejiang" },
+  { value: "confirmed_yangtze_delta", label: "江浙", title: "Jiangsu and Zhejiang (outside Shanghai)" },
+  { value: "confirmed_mainland", label: "其他城市", title: "Other mainland cities" },
+  { value: "unclassified", label: "未注明", title: "China / nationwide / no city given" },
+];
+
+const INDUSTRY_CHIPS: Array<{ value: string; label: string }> = [
+  { value: "", label: "All" },
+  { value: "sports_brand,outdoor_brand,sports_retail,sports_internet", label: "Sports & outdoor" },
+  { value: "internet_platform", label: "Internet & e-com" },
+  { value: "fintech", label: "Fintech" },
+  { value: "job_board", label: "Job boards" },
+];
+
+type RelevanceLevel = "0" | "30" | "50" | "70";
+const DEFAULT_RELEVANCE: RelevanceLevel = "30";
+const RELEVANCE_LEVELS: Array<{ value: RelevanceLevel; label: string; title: string }> = [
+  { value: "0", label: "Any", title: "Every collected job, including store, engineering and junior roles" },
+  { value: "30", label: "≥ 30", title: "Hides roles outside the profile (default)" },
+  { value: "50", label: "≥ 50", title: "Profile role at manager level or in a target city" },
+  { value: "70", label: "≥ 70", title: "Profile role, senior, in Shanghai or Jiangsu/Zhejiang" },
 ];
 
 const DEFAULT_LIMIT = 500;
@@ -351,7 +388,10 @@ export default function HomePage() {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [source, setSource] = useState("");
-  const [minScore, setMinScore] = useState(0);
+  const [relevance, setRelevance] = useState<RelevanceLevel>(DEFAULT_RELEVANCE);
+  const [industry, setIndustry] = useState("");
+  const [sourceCatalog, setSourceCatalog] = useState<OfficialSource[]>([]);
+  const [coverageOpen, setCoverageOpen] = useState(false);
   const [aiLevel, setAiLevel] = useState<AiLevel>(DEFAULT_AI_LEVEL);
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const [markCounts, setMarkCounts] = useState<Record<string, number>>({});
@@ -389,7 +429,7 @@ export default function HomePage() {
     if (savedMarkView) {
       params.set("status", "");
     }
-    params.set("min_score", includeLlm && aiLevel === "off" ? String(minScore) : "0");
+    params.set("min_score", savedMarkView ? "0" : relevance);
     if (debouncedQuery.trim()) {
       params.set("q", debouncedQuery.trim());
     }
@@ -398,6 +438,9 @@ export default function HomePage() {
     }
     if (locationCategory) {
       params.set("location_category", locationCategory);
+    }
+    if (industry) {
+      params.set("category", industry);
     }
     const placeFilter = placeParams(place);
     if (placeFilter) {
@@ -417,7 +460,7 @@ export default function HomePage() {
   const loadJobs = async (includeLlm: boolean, isCurrent: () => boolean) => {
     let payload: JobCard[] | null = null;
     const params = buildJobParams(includeLlm, true);
-    params.set("sort", sortBy ?? "newest");
+    params.set("sort", sortBy ?? "relevance");
     try {
       payload = await fetchJsonWithFallback<JobCard[]>("/jobs", params);
     } catch {
@@ -511,8 +554,10 @@ export default function HomePage() {
         setOfficialSourceLoadError(true);
         return;
       }
+      setSourceCatalog(payload.sources);
       const sourceNames = payload.sources
-        .map((item) => `official_${item.source_id}`);
+        .filter((item) => item.operational)
+        .map((item) => item.source_name);
       setOfficialSources(sourceNames);
       setOfficialSourceTotal(
         typeof payload.total === "number" ? payload.total : sourceNames.length,
@@ -703,7 +748,7 @@ export default function HomePage() {
     } catch {
       saved = null;
     }
-    setSortBy(saved && SORT_OPTIONS.includes(saved) ? saved : "newest");
+    setSortBy(saved && SORT_OPTIONS.includes(saved) ? saved : "relevance");
   }, []);
 
   const changeSort = (value: string) => {
@@ -773,7 +818,7 @@ export default function HomePage() {
     return () => {
       current = false;
     };
-  }, [debouncedQuery, source, minScore, aiLevel, limit, locationCategory, place, markFilter, sortBy]);
+  }, [debouncedQuery, source, relevance, industry, aiLevel, limit, locationCategory, place, markFilter, sortBy]);
 
   useEffect(() => {
     void loadOfficialSources();
@@ -783,7 +828,21 @@ export default function HomePage() {
     });
   }, []);
 
-  const highMatchCount = useMemo(() => jobs.filter((job) => job.match_score >= 80).length, [jobs]);
+  const highMatchCount = useMemo(() => jobs.filter((job) => job.match_score >= 70).length, [jobs]);
+  const sourceCompany = useMemo(() => {
+    const names: Record<string, string> = {};
+    for (const item of sourceCatalog) {
+      names[item.source_name] = item.company;
+    }
+    return names;
+  }, [sourceCatalog]);
+  const coverageGroups = useMemo(() => {
+    const groups: Record<string, OfficialSource[]> = {};
+    for (const item of sourceCatalog) {
+      (groups[item.category_label] ??= []).push(item);
+    }
+    return Object.entries(groups);
+  }, [sourceCatalog]);
   const rssBase = useMemo(() => buildPublicBase(), []);
   const allSourcesCount = useMemo(() => {
     if (!sourceCountsLoaded) {
@@ -815,9 +874,7 @@ export default function HomePage() {
     return parsed[1];
   };
 
-  const ruleScoreActive = aiLevel === "off" && minScore > 0;
-  const moreFiltersActive = [Boolean(source), Boolean(locationCategory), ruleScoreActive, limit !== DEFAULT_LIMIT]
-    .filter(Boolean).length;
+  const moreFiltersActive = [Boolean(source), limit !== DEFAULT_LIMIT].filter(Boolean).length;
 
   const activeFilters: Array<{ key: string; label: string; clear: () => void }> = [];
   if (debouncedQuery.trim()) {
@@ -841,11 +898,16 @@ export default function HomePage() {
     activeFilters.push({ key: "source", label: `Source: ${shortSource(source)}`, clear: () => setSource("") });
   }
   if (locationCategory) {
-    const label = REGION_OPTIONS.find((item) => item.value === locationCategory)?.label ?? locationCategory;
+    const label = REGION_CHIPS.find((item) => item.value === locationCategory)?.label ?? locationCategory;
     activeFilters.push({ key: "region", label, clear: () => setLocationCategory("") });
   }
-  if (ruleScoreActive) {
-    activeFilters.push({ key: "rule", label: `Rule ≥ ${minScore}`, clear: () => setMinScore(0) });
+  if (industry) {
+    const label = INDUSTRY_CHIPS.find((item) => item.value === industry)?.label ?? industry;
+    activeFilters.push({ key: "industry", label, clear: () => setIndustry("") });
+  }
+  if (relevance !== DEFAULT_RELEVANCE) {
+    const label = RELEVANCE_LEVELS.find((item) => item.value === relevance)?.label ?? relevance;
+    activeFilters.push({ key: "rule", label: `Relevance: ${label}`, clear: () => setRelevance(DEFAULT_RELEVANCE) });
   }
   if (limit !== DEFAULT_LIMIT) {
     activeFilters.push({ key: "limit", label: `Fetch ${limit}`, clear: () => setLimit(DEFAULT_LIMIT) });
@@ -859,7 +921,8 @@ export default function HomePage() {
     setMarkFilter("");
     setSource("");
     setLocationCategory("");
-    setMinScore(0);
+    setIndustry("");
+    setRelevance(DEFAULT_RELEVANCE);
     setLimit(DEFAULT_LIMIT);
   };
 
@@ -867,12 +930,15 @@ export default function HomePage() {
     <main className="page">
       <section className="hero glass">
         <h1>
-          JobsRSS Intelligence{" "}
+          Sports &amp; Internet Jobs{" "}
           <span className="version-tag" data-app-version={DASHBOARD_VERSION}>
             v{DASHBOARD_VERSION}
           </span>
         </h1>
-        <p>Cloud and security opportunities ranked for your profile.</p>
+        <p>
+          运动品牌 · 户外 · 互联网电商 · 金融科技 — senior commerce roles in mainland China, Shanghai
+          first, then Jiangsu/Zhejiang.
+        </p>
         <div className="actions">
           <a className="button primary" href={`${rssBase}/rss/high-match.xml`} target="_blank">
             High Match RSS
@@ -889,7 +955,7 @@ export default function HomePage() {
           <strong>{totalCount}</strong>
         </div>
         <div className="stat glass">
-          <span>High Match (80+)</span>
+          <span>Relevance 70+ (loaded)</span>
           <strong>{highMatchCount}</strong>
         </div>
         <div className="stat glass">
@@ -897,7 +963,7 @@ export default function HomePage() {
           <strong>{summary?.total_new_jobs ?? 0}</strong>
         </div>
         <div className="stat glass">
-          <span>Last 24h High Match</span>
+          <span>Last 24h Relevance 70+</span>
           <strong>{summary?.high_match_jobs ?? 0}</strong>
         </div>
       </section>
@@ -909,8 +975,8 @@ export default function HomePage() {
             aria-label="Search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search: cloud security / 架构师 / 上海 / Hong Kong"
-            title="Every word must match. Place names in Chinese or English (上海, Hangzhou, 香港, KL, 新加坡) also match the standardized location."
+            placeholder="Search: 招商 / 采销 / Nike / 品类 上海 / 杭州"
+            title="Every word must match title, company or location. Place names in Chinese or English (上海, Hangzhou, 苏州) also match the standardized location."
           />
           <select
             aria-label="Location"
@@ -946,20 +1012,73 @@ export default function HomePage() {
           </select>
           <select
             aria-label="Sort by"
-            value={sortBy ?? "newest"}
+            value={sortBy ?? "relevance"}
             onChange={(event) => changeSort(event.target.value)}
             title={
               sortBy === "ai_score"
                 ? "Equal scores go newest first; jobs without an AI score come last, by rule score."
-                : "Jobs without a posting date sort by when they were first collected."
+                : sortBy === "relevance"
+                  ? "Shanghai first, then Jiangsu/Zhejiang, then other cities; within each, by relevance score."
+                  : "Jobs without a posting date sort by when they were first collected."
             }
           >
+            <option value="relevance">Sort: Relevance (上海 → 江浙 → 其他)</option>
             <option value="newest">Sort: Newest posted</option>
             <option value="ai_score">Sort: AI score ↓</option>
           </select>
         </div>
 
         <div className="filter-chips">
+          <div className="chip-group" role="group" aria-label="Region">
+            <span className="chip-group-label">Region</span>
+            {REGION_CHIPS.map((item) => (
+              <button
+                key={item.value || "all"}
+                type="button"
+                className={`filter-chip${locationCategory === item.value ? " on" : ""}`}
+                aria-pressed={locationCategory === item.value}
+                title={item.title}
+                onClick={() => setLocationCategory(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="chip-group" role="group" aria-label="Industry">
+            <span className="chip-group-label">Industry</span>
+            {INDUSTRY_CHIPS.map((item) => (
+              <button
+                key={item.value || "all"}
+                type="button"
+                className={`filter-chip${industry === item.value ? " on" : ""}`}
+                aria-pressed={industry === item.value}
+                onClick={() => setIndustry(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div
+            className="chip-group"
+            role="group"
+            aria-label="Relevance"
+            title={savedMarkView ? "Favorites and Applied ignore the relevance filter." : undefined}
+          >
+            <span className="chip-group-label">Relevance</span>
+            {RELEVANCE_LEVELS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                className={`filter-chip${relevance === item.value ? " on" : ""}`}
+                aria-pressed={relevance === item.value}
+                disabled={savedMarkView}
+                title={item.title}
+                onClick={() => setRelevance(item.value)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           <div
             className="chip-group"
             role="group"
@@ -1021,7 +1140,7 @@ export default function HomePage() {
                   const countText = sourceCountsLoaded ? ` (${sourceCounts[item] ?? 0})` : "";
                   return (
                     <option key={item} value={item}>
-                      {`${shortSource(item)}${countText}`}
+                      {`${sourceCompany[item] ?? shortSource(item)}${countText}`}
                     </option>
                   );
                 })}
@@ -1030,35 +1149,6 @@ export default function HomePage() {
                 <p className="field-note warning">Source catalog unavailable; listing sources found in jobs.</p>
               )}
               {sourceCountsLoadError && <p className="field-note warning">Source counts unavailable.</p>}
-            </div>
-            <div className="field">
-              <label htmlFor="filter-region">Target Region</label>
-              <select
-                id="filter-region"
-                value={locationCategory}
-                onChange={(event) => setLocationCategory(event.target.value)}
-              >
-                <option value="">All</option>
-                {REGION_OPTIONS.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="field">
-              <label htmlFor="filter-rule">Rule Score</label>
-              <select
-                id="filter-rule"
-                disabled={aiLevel !== "off"}
-                title={aiLevel !== "off" ? "Applies when the AI filter is Off." : undefined}
-                value={String(minScore)}
-                onChange={(event) => setMinScore(Number(event.target.value))}
-              >
-                <option value="0">Any</option>
-                <option value="60">≥ 60</option>
-                <option value="80">≥ 80</option>
-              </select>
             </div>
             <div className="field">
               <label htmlFor="filter-limit">Fetch Limit</label>
@@ -1093,7 +1183,7 @@ export default function HomePage() {
             </button>
           )}
           {savedMarkView && (
-            <span className="filter-summary-note">Includes closed jobs; AI and rule score filters are ignored.</span>
+            <span className="filter-summary-note">Includes closed jobs; AI and relevance filters are ignored.</span>
           )}
         </div>
       </section>
@@ -1108,6 +1198,51 @@ export default function HomePage() {
               </span>
             ))}
           </div>
+        </section>
+      )}
+
+      {sourceCatalog.length > 0 && (
+        <section className="glass coverage">
+          <button
+            type="button"
+            className="more-toggle"
+            aria-expanded={coverageOpen}
+            onClick={() => setCoverageOpen((open) => !open)}
+          >
+            Source coverage: {sourceCatalog.filter((item) => item.operational).length} of {sourceCatalog.length}{" "}
+            companies and boards collected
+            <span aria-hidden="true">{coverageOpen ? "▴" : "▾"}</span>
+          </button>
+          {coverageOpen && (
+            <div className="coverage-groups">
+              {coverageGroups.map(([label, items]) => (
+                <div key={label} className="coverage-group">
+                  <h3>{label}</h3>
+                  <ul>
+                    {items.map((item) => (
+                      <li key={item.source_id} className={item.operational ? "live" : "pending"}>
+                        <button
+                          type="button"
+                          className="coverage-source"
+                          disabled={!item.operational}
+                          title={item.operational ? "Show this source's jobs" : item.notes || "No collector yet"}
+                          onClick={() => {
+                            setSource(item.source_name);
+                            setRelevance("0");
+                          }}
+                        >
+                          {item.company}
+                        </button>
+                        <span className="coverage-count">
+                          {item.operational ? item.active_jobs : "—"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -1179,14 +1314,14 @@ export default function HomePage() {
                       <p className="job-line" title={job.location}>
                         <span className="job-line-company">{job.company}</span>
                         <span>{job.location_label || job.location}</span>
-                        <span>{shortSource(job.source)}</span>
+                        <span>{job.category === "job_board" ? `via ${shortSource(job.source)}` : CATEGORY_SHORT[job.category ?? ""] ?? shortSource(job.source)}</span>
                       </p>
                     </div>
                     <div className="job-side">
                       <span className={`score ${scoreTone(job)}`} title={job.llm_verdict || "AI score pending"}>
                         {job.llm_fit_score != null
                           ? `AI ${Math.round(job.llm_fit_score)}`
-                          : `Rule ${Math.round(job.match_score)}`}
+                          : `Rel ${Math.round(job.match_score)}`}
                       </span>
                       {date && (
                         <span
@@ -1246,7 +1381,7 @@ export default function HomePage() {
                         <p className="job-company">{card.company}</p>
                         <h2>{card.title}</h2>
                         <p className="job-meta">
-                          {card.location_label || card.location} · {card.source}
+                          {card.location_label || card.location} · {sourceCompany[card.source] ?? card.source}
                         </p>
                         {(() => {
                           const date = jobDate(card);
@@ -1268,7 +1403,7 @@ export default function HomePage() {
                         <span className={`score ${scoreTone(card)}`} title={card.llm_verdict || "AI score pending"}>
                           {card.llm_fit_score != null
                             ? `AI ${Math.round(card.llm_fit_score)}`
-                            : `Rule ${Math.round(card.match_score)}`}
+                            : `Rel ${Math.round(card.match_score)}`}
                         </span>
                         <button className="button small detail-close" onClick={closeJob} title="Close (Esc)">
                           Close

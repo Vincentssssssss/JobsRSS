@@ -85,6 +85,11 @@ EXCLUDED_MARKERS = {
     "海外", "overseas", "europe", "欧洲", "north america", "北美", "latin america", "拉美", "中东",
     "middle east", "东南亚", "southeast asia", "portland", "波特兰", "boston", "波士顿", "herzogenaurach",
     "new york", "纽约", "los angeles", "洛杉矶", "san francisco", "seattle", "西雅图",
+    # Chinese portals write overseas cities in Chinese; unlisted Chinese text
+    # would otherwise count as mainland.
+    "槟城", "八打灵再也", "马六甲", "怡保", "古晋", "雅加达", "曼谷", "河内", "胡志明", "岘港",
+    "马尼拉", "宿务", "大阪", "班加罗尔", "孟买", "海得拉巴", "悉尼", "墨尔本", "旧金山", "都柏林",
+    "苏黎世", "巴塞尔", "雷德蒙德", "柏林", "慕尼黑", "米兰", "圣保罗", "利雅得", "伊斯坦布尔",
 }
 _EXCLUDED_CODES = re.compile(r"\b(hkg|twn|mac|sgp|mys|usa|jpn|kor|gbr|deu)\b")
 _CJK = re.compile(r"[\u3400-\u9fff]")

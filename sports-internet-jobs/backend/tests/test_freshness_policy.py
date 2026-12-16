@@ -57,10 +57,10 @@ def _row(source_job_id: str, *, source="official_acme", posted_days=None, first_
         source=source,
         source_job_id=source_job_id,
         company=f"Company {source_job_id}",
-        title=f"Security Architect {source_job_id}",
+        title=f"招商运营总监 {source_job_id}",
         location="上海",
         country="China",
-        description="Own cloud security architecture.",
+        description="负责运动品牌商家招商与运营。",
         apply_url=f"https://jobs.acme.example/{source_job_id}",
         source_url=f"https://jobs.acme.example/{source_job_id}",
         posted_at=None if posted_days is None else NOW - timedelta(days=posted_days),
@@ -79,10 +79,10 @@ def _incoming(source_job_id: str, posted_days) -> UnifiedJob:
         source="official_acme",
         source_job_id=source_job_id,
         company=f"Company {source_job_id}",
-        title=f"Security Architect {source_job_id}",
+        title=f"招商运营总监 {source_job_id}",
         location="上海",
         country="China",
-        description="Own cloud security architecture.",
+        description="负责运动品牌商家招商与运营。",
         apply_url=f"https://jobs.acme.example/{source_job_id}",
         source_url=f"https://jobs.acme.example/{source_job_id}",
         posted_at=None if posted_days is None else NOW - timedelta(days=posted_days),
@@ -182,40 +182,46 @@ def test_undated_row_keeps_its_first_seen_age_across_sightings(db):
     assert _statuses(db) == {"evergreen": "closed"}
 
 
-def test_disabled_collectors_get_their_stale_rule_applied_by_the_sweep(db):
+def test_sweep_closes_stale_rows_of_sources_that_are_not_enabled(db):
     db.add_all(
         [
-            _row("liepin-stale", source="liepin_auth", posted_days=None, last_seen_days=10),
-            _row("liepin-recent", source="liepin_auth", posted_days=None, last_seen_days=2),
-            _row("job51-stale", source="job51_auth", posted_days=None, last_seen_days=8),
-            _row("linkedin-enabled", source="linkedin_auth", posted_days=None, last_seen_days=20),
-            _row("official-enabled", posted_days=None, last_seen_days=40),
+            _row("disabled-stale", source="official_nike", posted_days=None, last_seen_days=30),
+            _row("disabled-recent", source="official_nike", posted_days=None, last_seen_days=10),
+            _row("removed-stale", source="official_retired", posted_days=None, last_seen_days=25),
+            _row("enabled-stale", posted_days=None, last_seen_days=40),
         ]
     )
     db.commit()
 
     closed = close_stale_rows_from_disabled_sources(
-        db,
-        _settings(
-            liepin_auth_enabled=False,
-            job51_auth_enabled=False,
-            linkedin_auth_enabled=True,
-            official_sources_enabled=True,
-        ),
-        now=NOW,
+        db, _settings(official_source_stale_after_days=21), now=NOW, enabled_sources=["official_acme"]
     )
 
     assert closed == 2
     assert _statuses(db) == {
-        "liepin-stale": "closed",
-        "liepin-recent": "active",
-        "job51-stale": "closed",
-        "linkedin-enabled": "active",
-        "official-enabled": "active",
+        "disabled-stale": "closed",
+        "disabled-recent": "active",
+        "removed-stale": "closed",
+        "enabled-stale": "active",
     }
 
 
-def test_disabled_official_sources_use_the_official_stale_window(db):
+def test_stale_window_follows_the_official_setting(db):
+    db.add(_row("seen-8-days-ago", source="official_nike", posted_days=None, last_seen_days=8))
+    db.commit()
+
+    close_stale_rows_from_disabled_sources(
+        db, _settings(official_source_stale_after_days=14), now=NOW, enabled_sources=["official_acme"]
+    )
+    assert _statuses(db) == {"seen-8-days-ago": "active"}
+
+    close_stale_rows_from_disabled_sources(
+        db, _settings(official_source_stale_after_days=7), now=NOW, enabled_sources=["official_acme"]
+    )
+    assert _statuses(db) == {"seen-8-days-ago": "closed"}
+
+
+def test_turning_official_sources_off_applies_the_stale_window_to_every_source(db):
     db.add_all(
         [
             _row("official-stale", posted_days=None, last_seen_days=40),
@@ -225,7 +231,32 @@ def test_disabled_official_sources_use_the_official_stale_window(db):
     db.commit()
 
     close_stale_rows_from_disabled_sources(
-        db, _settings(official_sources_enabled=False), now=NOW
+        db, _settings(official_sources_enabled=False), now=NOW, enabled_sources=["official_acme"]
     )
 
     assert _statuses(db) == {"official-stale": "closed", "official-recent": "active"}
+
+
+def test_ingest_closes_rows_the_source_stopped_listing(db):
+    db.add_all(
+        [
+            _row("gone", posted_days=None, last_seen_days=30),
+            _row("recent", posted_days=None, last_seen_days=3),
+        ]
+    )
+    db.commit()
+
+    ingest_collector(db, StubOfficialCollector(_incoming("listed", posted_days=1)))
+
+    assert _statuses(db) == {"gone": "closed", "recent": "active", "listed": "active"}
+
+
+def test_ingest_skips_excluded_locations(db):
+    hong_kong = _incoming("hk", posted_days=1)
+    hong_kong.location = "Hong Kong"
+    hong_kong.location_category = "excluded"
+
+    stats = ingest_collector(db, StubOfficialCollector(hong_kong, _incoming("sh", posted_days=1)))
+
+    assert stats.found == 2
+    assert _statuses(db) == {"sh": "active"}

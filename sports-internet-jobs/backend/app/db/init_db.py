@@ -6,7 +6,11 @@ from sqlalchemy.orm import Session
 from app.db.session import Base, engine
 from app.models import Job  # noqa: F401
 from app.official.collectors.catalog import official_fixed_companies
-from app.pipeline import repair_fixed_company_names, standardize_stored_locations
+from app.pipeline import (
+    repair_fixed_company_names,
+    rescore_rule_scores,
+    standardize_stored_locations,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +101,10 @@ def init_db() -> None:
             )
     _repair_company_names()
     _standardize_locations()
+    with Session(engine) as db:
+        rescored = rescore_rule_scores(db)
+    if rescored:
+        logger.info("rule_scores_updated count=%d", rescored)
 
 
 def _repair_company_names() -> None:

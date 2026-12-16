@@ -1,12 +1,14 @@
-FROM node:22-alpine
+ARG NODE_IMAGE=node:22-alpine
+FROM ${NODE_IMAGE}
 
+ARG NPM_REGISTRY=https://registry.npmjs.org/
 WORKDIR /app
 
 COPY package*.json /app/
-RUN npm config set fetch-retries 5 \
+RUN npm config set registry "${NPM_REGISTRY}" \
+ && npm config set fetch-retries 5 \
  && npm config set fetch-retry-mintimeout 20000 \
  && npm config set fetch-retry-maxtimeout 120000 \
- && npm config set strict-ssl false \
  && npm ci --no-audit --no-fund
 
 COPY . /app

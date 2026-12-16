@@ -1,6 +1,6 @@
 {
-  "name": "jobsrss-frontend",
-  "version": "2.2.4",
+  "name": "sports-internet-jobs-frontend",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

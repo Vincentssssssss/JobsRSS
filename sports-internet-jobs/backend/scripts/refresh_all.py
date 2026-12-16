@@ -21,18 +21,15 @@ from app.core.config import Settings, get_settings
 from app.db.session import SessionLocal
 from app.matching.llm_reranker import create_llm_client, run_llm_rerank
 from app.models.job import Job
-from app.official.collectors.catalog import OFFICIAL_COLLECTOR_FACTORIES
+from concurrent.futures import ThreadPoolExecutor
+
 from app.scheduler.runner import (
     close_rows_from_removed_sources_job,
+    enabled_source_ids,
     init_db_with_retry,
     run_freshness_sweep_job,
-    run_job51_auth_collector,
-    run_liepin_auth_collector,
-    run_linkedin_auth_collector,
-    run_linkedin_email_collector,
     run_registered_official_collector,
 )
-from app.verification.linkedin import verify_linkedin_postings
 
 logger = logging.getLogger("refresh_all")
 
@@ -57,43 +54,20 @@ class RescoreTotals:
     failed: int = 0
 
 
-def collect_everything() -> None:
+def collect_everything(source_ids: list[str] | None = None, workers: int = 4) -> None:
     settings = get_settings()
-    run_linkedin_email_collector()
-    run_linkedin_auth_collector()
-    run_job51_auth_collector()
-    run_liepin_auth_collector()
     if not settings.official_sources_enabled:
         logger.info("refresh_collect_skipped reason=official_sources_disabled")
         return
-    for source_id in OFFICIAL_COLLECTOR_FACTORIES:
-        run_registered_official_collector(source_id)
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        list(pool.map(run_registered_official_collector, source_ids or enabled_source_ids()))
 
 
-def close_dead_postings(linkedin_verify_max: int | None) -> None:
-    """Close removed-source, stale, outdated and LinkedIn-closed rows before the
-    rerank so no tokens are spent on postings that are about to disappear."""
+def close_dead_postings() -> None:
+    """Close removed-source, stale and outdated rows before the rerank so no
+    tokens are spent on postings that are about to disappear."""
     close_rows_from_removed_sources_job()
     run_freshness_sweep_job()
-    settings = get_settings()
-    if linkedin_verify_max is not None:
-        settings = settings.model_copy(update={"linkedin_verify_max_per_run": linkedin_verify_max})
-    if settings.linkedin_verify_max_per_run <= 0:
-        logger.info("refresh_linkedin_verify_skipped reason=max_zero")
-        return
-    db = SessionLocal()
-    try:
-        stats = verify_linkedin_postings(db, settings=settings)
-    finally:
-        db.close()
-    logger.info(
-        "refresh_linkedin_verify checked=%d open=%d closed=%d inconclusive=%d throttled=%s",
-        stats.checked,
-        stats.open,
-        stats.closed,
-        stats.inconclusive,
-        stats.throttled,
-    )
 
 
 def reset_llm_scores(db: Session, *, active_only: bool, include_guard: bool) -> int:
@@ -187,10 +161,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Also clear heuristic early-career rejections (costs extra tokens).",
     )
     parser.add_argument(
-        "--linkedin-verify-max",
+        "--sources",
+        default="",
+        help="Comma-separated source ids to collect (default: every enabled source).",
+    )
+    parser.add_argument(
+        "--workers",
         type=int,
-        default=None,
-        help="LinkedIn rows to re-check before the rerank; defaults to LINKEDIN_VERIFY_MAX_PER_RUN, 0 skips.",
+        default=4,
+        help="Collectors run in parallel.",
     )
     parser.add_argument(
         "--batch-size",
@@ -230,8 +209,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.skip_collect:
         logger.info("refresh_collect_skipped reason=flag")
     else:
-        collect_everything()
-    close_dead_postings(args.linkedin_verify_max)
+        collect_everything([item.strip() for item in args.sources.split(",") if item.strip()], args.workers)
+    close_dead_postings()
 
     if args.skip_rescore:
         logger.info("refresh_rescore_skipped reason=flag")

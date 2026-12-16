@@ -14,14 +14,15 @@ from app.schemas.job import JobOut
 NOW = datetime(2026, 11, 5, 8, 0, tzinfo=timezone.utc)
 
 
-def _row(source_job_id, *, posted_days=None, seen_days=0, llm=None, rule=50.0):
+def _row(source_job_id, *, posted_days=None, seen_days=0, llm=None, rule=50.0, category="confirmed_shanghai"):
     return Job(
-        source="official_test", source_job_id=source_job_id, company="Acme", title="Security Lead",
+        source="official_test", source_job_id=source_job_id, company="Acme", title="招商总监",
         location="上海", description="d", apply_url=f"https://e.x/{source_job_id}",
         source_url=f"https://e.x/{source_job_id}", content_hash=source_job_id,
         posted_at=None if posted_days is None else NOW - timedelta(days=posted_days),
         first_seen_at=NOW - timedelta(days=seen_days), last_seen_at=NOW,
         match_score=rule, llm_fit_score=llm, llm_verdict=None if llm is None else "possible_fit",
+        location_category=category,
     )
 
 
@@ -32,12 +33,13 @@ def db():
     with Session(engine) as session:
         session.add_all([
             _row("old-strong", posted_days=40, seen_days=40, llm=92),
-            _row("new-weak", posted_days=1, seen_days=1, llm=61),
-            _row("mid-good", posted_days=10, seen_days=10, llm=80),
+            _row("new-weak", posted_days=1, seen_days=1, llm=61, category="confirmed_mainland"),
+            _row("mid-good", posted_days=10, seen_days=10, llm=80, category="confirmed_yangtze_delta"),
             _row("tie-newer", posted_days=2, seen_days=2, llm=80, rule=20),
-            _row("unscored-old-high-rule", posted_days=30, seen_days=30, rule=90),
-            _row("undated-recent", posted_days=None, seen_days=3, rule=70),
-            _row("unscored-new", posted_days=0, seen_days=0, rule=40),
+            _row("unscored-old-high-rule", posted_days=30, seen_days=30, rule=90,
+                 category="confirmed_yangtze_delta"),
+            _row("undated-recent", posted_days=None, seen_days=3, rule=70, category="unclassified"),
+            _row("unscored-new", posted_days=0, seen_days=0, rule=50),
         ])
         session.commit()
         yield session
@@ -50,13 +52,31 @@ def _order(db, **filters):
     return [job.source_job_id for job in list_jobs(db=db, **params)]
 
 
+def test_relevance_is_the_default_sort(db):
+    # Shanghai, then Jiangsu/Zhejiang, then the rest of the mainland, then unclassified;
+    # within each, rule score, then newest.
+    assert _order(db) == [
+        "unscored-new", "old-strong", "tie-newer",
+        "unscored-old-high-rule", "mid-good",
+        "new-weak",
+        "undated-recent",
+    ]
+    assert _order(db, sort="relevance") == _order(db)
+
+
+def test_relevance_keeps_the_filters(db):
+    assert _order(db, location_category="confirmed_yangtze_delta,confirmed_mainland") == [
+        "unscored-old-high-rule", "mid-good", "new-weak",
+    ]
+    assert _order(db, limit=2, offset=1) == ["old-strong", "tie-newer"]
+
+
 def test_newest_first_uses_first_seen_for_undated_jobs(db):
     # Before, an undated row sorted as NULL, which Postgres places first.
-    assert _order(db) == [
+    assert _order(db, sort="newest") == [
         "unscored-new", "new-weak", "tie-newer", "undated-recent", "mid-good",
         "unscored-old-high-rule", "old-strong",
     ]
-    assert _order(db, sort="newest") == _order(db)
 
 
 def test_ai_score_sort_puts_best_fit_first_and_unscored_last(db):

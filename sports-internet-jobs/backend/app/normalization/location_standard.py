@@ -132,6 +132,24 @@ CITIES: Tuple[City, ...] = (
     City("Dongguan", "东莞", "China"),
     City("Foshan", "佛山", "China"),
     City("Kunming", "昆明", "China"),
+    City("Quanzhou", "泉州", "China"),
+    City("Jinjiang", "晋江", "China"),
+    City("Putian", "莆田", "China"),
+    City("Nanchang", "南昌", "China"),
+    City("Harbin", "哈尔滨", "China"),
+    City("Changchun", "长春", "China"),
+    City("Shijiazhuang", "石家庄", "China"),
+    City("Taiyuan", "太原", "China"),
+    City("Nanning", "南宁", "China"),
+    City("Guiyang", "贵阳", "China"),
+    City("Lanzhou", "兰州", "China"),
+    City("Urumqi", "乌鲁木齐", "China"),
+    City("Haikou", "海口", "China"),
+    City("Sanya", "三亚", "China"),
+    City("Huizhou", "惠州", "China"),
+    City("Zhongshan", "中山", "China"),
+    City("Wuhu", "芜湖", "China"),
+    City("Yantai", "烟台", "China"),
     # Hong Kong, Macau, Taiwan
     City("Hong Kong", "香港", "Hong Kong", ("hong kong sar", "hongkong", "hong kong island", "香港特别行政区"),
          ("kowloon", "九龙城", "九龙湾", "quarry bay", "鲗鱼涌", "tsim sha tsui", "尖沙咀", "wan chai", "湾仔",
@@ -206,9 +224,7 @@ _LISTING_SPLIT = re.compile(r"[/、;；|\\]+")
 _CATEGORY_RANK = {
     LocationCategory.CONFIRMED_SHANGHAI: 0,
     LocationCategory.CONFIRMED_YANGTZE_DELTA: 1,
-    LocationCategory.CONFIRMED_HONG_KONG: 2,
-    LocationCategory.CONFIRMED_MALAYSIA: 3,
-    LocationCategory.CONFIRMED_SOUTHEAST_ASIA: 4,
+    LocationCategory.CONFIRMED_MAINLAND: 2,
 }
 
 

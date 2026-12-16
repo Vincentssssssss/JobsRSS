@@ -1,154 +1,102 @@
+import pytest
+
 from app.official.location import (
+    LOCATION_PRIORITY,
     LocationCategory,
     classify_official_location,
     country_for_category,
+    is_mainland_location,
 )
 
-
-def test_explicit_shanghai_is_confirmed():
-    assert classify_official_location("Shanghai, China") == LocationCategory.CONFIRMED_SHANGHAI
-    assert classify_official_location("上海市浦东新区") == LocationCategory.CONFIRMED_SHANGHAI
-    assert (
-        classify_official_location("Beijing / Shanghai / Shenzhen")
-        == LocationCategory.CONFIRMED_SHANGHAI
-    )
-    assert classify_official_location("浦东新区") == LocationCategory.CONFIRMED_SHANGHAI
-    assert (
-        classify_official_location("Pudong New Area")
-        == LocationCategory.CONFIRMED_SHANGHAI
-    )
-    assert classify_official_location("金山区") == LocationCategory.CONFIRMED_SHANGHAI
+SHANGHAI = LocationCategory.CONFIRMED_SHANGHAI
+DELTA = LocationCategory.CONFIRMED_YANGTZE_DELTA
+MAINLAND = LocationCategory.CONFIRMED_MAINLAND
+UNCLASSIFIED = LocationCategory.UNCLASSIFIED
+EXCLUDED = LocationCategory.EXCLUDED
 
 
-def test_broad_markets_enter_unclassified_pool():
-    for location in [
-        "China",
-        "Mainland China",
-        "Greater China",
-        "APAC",
-        "Asia Pacific",
-        "Remote",
-        "Remote / APAC",
-        "China / APAC",
-        "中国",
-        "全国",
-        "",
-        "Unknown",
-    ]:
-        assert classify_official_location(location) == LocationCategory.UNCLASSIFIED
+@pytest.mark.parametrize(
+    "location",
+    ["上海", "上海-浦东新区", "上海市浦东新区", "Shanghai, China", "Shanghai, CHN", "浦东新区",
+     "Pudong New Area", "闵行区", "Xuhui District"],
+)
+def test_shanghai_is_confirmed(location):
+    assert classify_official_location(location) == SHANGHAI
 
 
-def test_explicit_non_target_city_is_excluded():
-    for location in [
-        "Beijing, China",
-        "Shenzhen",
-        "广州",
-        "文山壮族苗族自治州",
-        "昆明市",
-        "Remote - United States",
-        "Tokyo, APAC",
-        "Baoshan, Yunnan, China",
-        "Huangpu District, Guangzhou, China",
-        "Yangon, Myanmar",
-        "Sydney, AUS",
-    ]:
-        assert classify_official_location(location) == LocationCategory.EXCLUDED
+@pytest.mark.parametrize(
+    "location",
+    ["杭州", "杭州市余杭区", "Hangzhou, Zhejiang, China", "China, Jiangsu, Suzhou", "苏州", "南京",
+     "Ningbo", "宁波市", "义乌", "Putuo District, Zhoushan, Zhejiang, China", "江苏省"],
+)
+def test_jiangsu_and_zhejiang_are_yangtze_delta(location):
+    assert classify_official_location(location) == DELTA
 
 
-def test_malaysia_locations_from_each_source_format_are_confirmed():
-    for location in [
-        "Kuala Lumpur, Malaysia",
-        "Petaling Jaya, Selangor, Malaysia",
-        "Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur, MYS",
-        "Johor Bahru, Johor, MY",
-        "Sepang, Selangor, MY",
-        "MY",
-        "MY / Sepang, Selangor, MY",
-        "SG / Kuala Lumpur, Federal Territory of Kuala Lumpur, MY / ID / TH / PH",
-        "Jakarta, Indonesia / Kuala Lumpur, Malaysia / Bangkok, Thailand",
-        "Johor Bahru",
-        "吉隆坡",
-    ]:
-        assert (
-            classify_official_location(location) == LocationCategory.CONFIRMED_MALAYSIA
-        ), location
+@pytest.mark.parametrize(
+    "location",
+    ["晋江", "福建省泉州市晋江市", "北京", "Beijing, China", "深圳", "广州", "厦门", "莆田", "东莞市",
+     "Chengdu"],
+)
+def test_other_mainland_cities_are_confirmed_mainland(location):
+    assert classify_official_location(location) == MAINLAND
 
 
-def test_shanghai_wins_over_malaysia_for_multi_country_roles():
-    assert (
-        classify_official_location("Shanghai, China / Kuala Lumpur, Malaysia")
-        == LocationCategory.CONFIRMED_SHANGHAI
-    )
+def test_unlisted_chinese_place_names_count_as_mainland():
+    assert classify_official_location("文山壮族苗族自治州") == MAINLAND
 
 
-def test_country_follows_location_category():
-    assert country_for_category(LocationCategory.CONFIRMED_MALAYSIA) == "Malaysia"
-    assert country_for_category(LocationCategory.CONFIRMED_SHANGHAI) == "China"
-    assert country_for_category(LocationCategory.UNCLASSIFIED) == "China"
+@pytest.mark.parametrize(
+    "location",
+    ["全国", "中国", "中国大陆", "China", "Mainland China", "Greater China", "Remote", "", "Unknown"],
+)
+def test_broad_or_missing_locations_are_unclassified(location):
+    assert classify_official_location(location) == UNCLASSIFIED
 
 
-def test_southeast_asia_is_confirmed_by_country():
-    for location, country in [
-        ("Singapore", "Singapore"),
-        ("SGP", "Singapore"),
-        ("Jakarta, JABODETABEK, IDN", "Indonesia"),
-        ("Indonesia, Jakarta, Jakarta", "Indonesia"),
-        ("Jakarta, Indonesia", "Indonesia"),
-        ("Bangkok, THA", "Thailand"),
-        ("Hanoi, VNM", "Vietnam"),
-        ("Vietnam, Multiple Locations, Multiple Locations", "Vietnam"),
-        ("Taguig City, National Capital Region, PHL", "Philippines"),
-        ("Makati City, Metro Manila, PH", "Philippines"),
-        ("新加坡", "Singapore"),
-    ]:
-        category = classify_official_location(location)
-        assert category == LocationCategory.CONFIRMED_SOUTHEAST_ASIA, location
-        assert country_for_category(category, location=location) == country, location
+@pytest.mark.parametrize(
+    "location",
+    ["Hong Kong", "香港", "中国香港", "Kowloon, HKG", "Macau", "澳门", "Taipei", "台北", "Taipei, Taiwan",
+     "Portland, Oregon, USA", "Portland USA", "Herzogenaurach, Germany", "Singapore",
+     "Kuala Lumpur, Malaysia", "Tokyo, Japan", "香港 / 台北"],
+)
+def test_hong_kong_macau_taiwan_and_overseas_are_excluded(location):
+    assert classify_official_location(location) == EXCLUDED
+    assert not is_mainland_location(location)
 
 
-def test_yangtze_delta_cities_are_confirmed():
-    for location in [
-        "Hangzhou, Zhejiang, China",
-        "杭州市余杭区",
-        "China, Jiangsu, Suzhou",
-        "Wuxi, China",
-        "南京",
-        "Ningbo",
-        "Putuo District, Zhoushan, Zhejiang, China",
-        "Beijing / Hangzhou",
-    ]:
-        category = classify_official_location(location)
-        assert category == LocationCategory.CONFIRMED_YANGTZE_DELTA, location
+def test_chongqing_jiulongpo_is_mainland_not_kowloon():
+    assert classify_official_location("九龙坡区, 重庆市, 中国") == MAINLAND
+    assert classify_official_location("重庆九龙坡") == MAINLAND
+
+
+def test_qingdao_hong_kong_road_is_mainland():
+    assert classify_official_location("青岛市市南区香港中路") == MAINLAND
+
+
+@pytest.mark.parametrize(
+    ("location", "category"),
+    [
+        ("北京/上海", SHANGHAI),
+        ("Beijing / Shanghai / Shenzhen", SHANGHAI),
+        ("香港/上海", SHANGHAI),
+        ("Hong Kong / Shanghai", SHANGHAI),
+        ("Shanghai / Singapore", SHANGHAI),
+        ("Shanghai / Hangzhou", SHANGHAI),
+        ("北京 / 杭州", DELTA),
+        ("Shenzhen / Hong Kong", MAINLAND),
+        ("全国 / 晋江", MAINLAND),
+    ],
+)
+def test_multi_city_listings_take_the_best_eligible_category(location, category):
+    assert classify_official_location(location) == category
+
+
+def test_priority_orders_shanghai_first_and_skips_excluded():
+    assert sorted(LOCATION_PRIORITY, key=LOCATION_PRIORITY.get) == [SHANGHAI, DELTA, MAINLAND, UNCLASSIFIED]
+    assert EXCLUDED not in LOCATION_PRIORITY
+
+
+def test_country_is_china_for_every_kept_category():
+    for category in LOCATION_PRIORITY:
         assert country_for_category(category) == "China"
-
-
-def test_hong_kong_is_confirmed():
-    for location in [
-        "Hong Kong",
-        "香港",
-        "Hong Kong SAR, Hong Kong Island, Hong Kong",
-        "Kowloon, HKG",
-        "HKG",
-    ]:
-        category = classify_official_location(location)
-        assert category == LocationCategory.CONFIRMED_HONG_KONG, location
-        assert country_for_category(category) == "Hong Kong"
-
-
-def test_target_precedence_for_multi_city_roles():
-    assert (
-        classify_official_location("Singapore / Kuala Lumpur, Malaysia")
-        == LocationCategory.CONFIRMED_MALAYSIA
-    )
-    assert (
-        classify_official_location("Shanghai, China / Singapore")
-        == LocationCategory.CONFIRMED_SHANGHAI
-    )
-    assert (
-        classify_official_location("Shanghai / Hangzhou")
-        == LocationCategory.CONFIRMED_SHANGHAI
-    )
-    assert (
-        classify_official_location("Hong Kong / Singapore")
-        == LocationCategory.CONFIRMED_HONG_KONG
-    )

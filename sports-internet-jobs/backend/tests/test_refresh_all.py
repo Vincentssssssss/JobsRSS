@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 
+import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db.session import Base
 from app.models.job import Job
-from app.verification.linkedin import LinkedInVerificationStats
 import scripts.refresh_all as refresh_all
 from scripts.refresh_all import (
     EARLY_CAREER_GUARD_MODEL,
@@ -27,10 +28,10 @@ def _make_job(
         source="official_alibaba",
         source_job_id=source_job_id,
         company="Alibaba",
-        title="Cloud Security Engineer",
+        title="品类运营总监",
         location="上海",
         country="China",
-        description="Responsible for cloud security architecture and threat detection.",
+        description="负责运动鞋服品类规划与商家运营。",
         apply_url=f"https://example.com/{source_job_id}",
         source_url=f"https://example.com/{source_job_id}",
         posted_at=now,
@@ -127,13 +128,14 @@ def test_count_unscored_respects_rule_score_floor_and_status():
     db.close()
 
 
-def test_main_closes_dead_postings_after_collecting_and_before_rescoring(monkeypatch):
-    calls = []
+def _record_main(monkeypatch, calls):
     monkeypatch.setattr(refresh_all, "init_db_with_retry", lambda: calls.append("init_db"))
-    monkeypatch.setattr(refresh_all, "collect_everything", lambda: calls.append("collect"))
     monkeypatch.setattr(
-        refresh_all, "close_dead_postings", lambda verify_max: calls.append(f"cleanup:{verify_max}")
+        refresh_all,
+        "collect_everything",
+        lambda source_ids, workers: calls.append(f"collect:{','.join(source_ids)}:{workers}"),
     )
+    monkeypatch.setattr(refresh_all, "close_dead_postings", lambda: calls.append("cleanup"))
     monkeypatch.setattr(refresh_all, "create_llm_client", lambda settings: object())
     monkeypatch.setattr(
         refresh_all,
@@ -141,25 +143,86 @@ def test_main_closes_dead_postings_after_collecting_and_before_rescoring(monkeyp
         lambda settings, max_passes: calls.append("rescore") or refresh_all.RescoreTotals(),
     )
 
-    assert refresh_all.main(["--linkedin-verify-max", "200"]) == 0
-    assert calls == ["init_db", "collect", "cleanup:200", "rescore"]
+
+def test_main_closes_dead_postings_after_collecting_and_before_rescoring(monkeypatch):
+    calls = []
+    _record_main(monkeypatch, calls)
+
+    assert refresh_all.main([]) == 0
+    assert calls == ["init_db", "collect::4", "cleanup", "rescore"]
 
 
-def test_close_dead_postings_overrides_the_linkedin_batch_size(monkeypatch):
-    seen = {}
-    monkeypatch.setattr(refresh_all, "close_rows_from_removed_sources_job", lambda: None)
-    monkeypatch.setattr(refresh_all, "run_freshness_sweep_job", lambda: seen.setdefault("sweep", True))
-    monkeypatch.setattr(refresh_all, "SessionLocal", _session)
+def test_main_passes_sources_and_workers_to_the_collectors(monkeypatch):
+    calls = []
+    _record_main(monkeypatch, calls)
 
-    def fake_verify(db, *, settings):
-        seen["max"] = settings.linkedin_verify_max_per_run
-        return LinkedInVerificationStats()
+    assert refresh_all.main(["--sources", " anta, tencent ,", "--workers", "2", "--skip-rescore"]) == 0
+    assert calls == ["init_db", "collect:anta,tencent:2", "cleanup"]
 
-    monkeypatch.setattr(refresh_all, "verify_linkedin_postings", fake_verify)
 
-    refresh_all.close_dead_postings(150)
-    assert seen == {"sweep": True, "max": 150}
+def test_skip_collect_still_closes_dead_postings(monkeypatch):
+    calls = []
+    _record_main(monkeypatch, calls)
 
-    seen.clear()
-    refresh_all.close_dead_postings(0)
-    assert seen == {"sweep": True}
+    assert refresh_all.main(["--skip-collect", "--skip-rescore"]) == 0
+    assert calls == ["init_db", "cleanup"]
+
+
+def test_main_fails_without_an_llm_client(monkeypatch):
+    calls = []
+    _record_main(monkeypatch, calls)
+    monkeypatch.setattr(refresh_all, "create_llm_client", lambda settings: None)
+
+    assert refresh_all.main(["--skip-collect"]) == 1
+    assert "rescore" not in calls
+
+
+def test_linkedin_flag_is_gone():
+    with pytest.raises(SystemExit):
+        refresh_all.parse_args(["--linkedin-verify-max", "200"])
+
+
+@pytest.fixture
+def collected(monkeypatch):
+    ran = []
+    monkeypatch.setattr(refresh_all, "run_registered_official_collector", ran.append)
+    for name in ("ENABLED_SOURCES", "DISABLED_SOURCES", "OFFICIAL_SOURCES_ENABLED"):
+        monkeypatch.delenv(name, raising=False)
+    get_settings.cache_clear()
+    yield ran
+    get_settings.cache_clear()
+
+
+def test_collect_everything_runs_only_the_requested_sources(collected):
+    refresh_all.collect_everything(["anta", "tencent"], workers=2)
+    assert sorted(collected) == ["anta", "tencent"]
+
+
+def test_collect_everything_defaults_to_the_enabled_sources(collected, monkeypatch):
+    monkeypatch.setenv("DISABLED_SOURCES", "anta")
+    get_settings.cache_clear()
+
+    refresh_all.collect_everything(None, workers=0)
+
+    assert "anta" not in collected
+    assert sorted(collected) == sorted(refresh_all.enabled_source_ids())
+    assert "tencent" in collected
+
+
+def test_collect_everything_respects_the_official_sources_switch(collected, monkeypatch):
+    monkeypatch.setenv("OFFICIAL_SOURCES_ENABLED", "false")
+    get_settings.cache_clear()
+
+    refresh_all.collect_everything(["anta"], workers=1)
+
+    assert collected == []
+
+
+def test_close_dead_postings_closes_removed_sources_then_sweeps(monkeypatch):
+    calls = []
+    monkeypatch.setattr(refresh_all, "close_rows_from_removed_sources_job", lambda: calls.append("removed"))
+    monkeypatch.setattr(refresh_all, "run_freshness_sweep_job", lambda: calls.append("sweep"))
+
+    refresh_all.close_dead_postings()
+
+    assert calls == ["removed", "sweep"]

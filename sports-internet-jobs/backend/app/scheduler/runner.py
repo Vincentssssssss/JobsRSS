@@ -1,17 +1,13 @@
 import logging
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Set, Type
+from typing import List, Optional, Set, Type
 
 import httpx
 from apscheduler.schedulers.base import BaseScheduler
 from apscheduler.schedulers.blocking import BlockingScheduler
 
 from app.collectors.base import BaseCollector
-from app.collectors.job51_auth import Job51AuthCollector
-from app.collectors.liepin_auth import LiepinAuthCollector
-from app.collectors.linkedin_auth import LinkedInAuthCollector
-from app.collectors.linkedin_email import LinkedInEmailCollector
 from app.core.config import get_settings
 from app.db.init_db import init_db
 from app.db.session import SessionLocal
@@ -27,13 +23,12 @@ from app.pipeline import (
     close_stale_rows_from_disabled_sources,
     ingest_collector,
 )
-from app.verification.linkedin import verify_linkedin_postings
 
 logger = logging.getLogger(__name__)
 
 # A dropped connection or TLS handshake timeout otherwise loses a source until
-# its next interval (6 hours). Retrying here rather than in each collector's
-# httpx client keeps env proxy support, which a custom retrying transport disables.
+# its next interval. Retrying here rather than in each collector's httpx client
+# keeps env proxy support, which a custom retrying transport disables.
 COLLECTOR_RUN_ATTEMPTS = 2
 COLLECTOR_RETRY_DELAY_SECONDS = 15.0
 
@@ -88,36 +83,16 @@ def _run_collector(collector: BaseCollector) -> None:
         db.close()
 
 
-def run_linkedin_email_collector() -> None:
+def enabled_source_ids() -> List[str]:
+    """Operational sources minus DISABLED_SOURCES (or only ENABLED_SOURCES when set)."""
     settings = get_settings()
-    if not settings.linkedin_email_enabled:
-        logger.info("collector_skipped source=linkedin_email reason=disabled")
-        return
-    _run_collector(LinkedInEmailCollector())
-
-
-def run_linkedin_auth_collector() -> None:
-    settings = get_settings()
-    if not settings.linkedin_auth_enabled:
-        logger.info("collector_skipped source=linkedin_auth reason=disabled")
-        return
-    _run_collector(LinkedInAuthCollector())
-
-
-def run_job51_auth_collector() -> None:
-    settings = get_settings()
-    if not settings.job51_auth_enabled:
-        logger.info("collector_skipped source=job51_auth reason=disabled")
-        return
-    _run_collector(Job51AuthCollector())
-
-
-def run_liepin_auth_collector() -> None:
-    settings = get_settings()
-    if not settings.liepin_auth_enabled:
-        logger.info("collector_skipped source=liepin_auth reason=disabled")
-        return
-    _run_collector(LiepinAuthCollector())
+    only = set(settings.csv_items(settings.enabled_sources))
+    disabled = set(settings.csv_items(settings.disabled_sources))
+    return [
+        source_id
+        for source_id in OFFICIAL_COLLECTOR_FACTORIES
+        if (not only or source_id in only) and source_id not in disabled
+    ]
 
 
 def run_registered_official_collector(source_id: str) -> None:
@@ -169,37 +144,14 @@ def run_llm_rerank_job() -> None:
         db.close()
 
 
-def run_linkedin_verification_job() -> None:
-    settings = get_settings()
-    if not settings.linkedin_verify_enabled:
-        logger.info("linkedin_verify_skipped reason=disabled")
-        return
-    db = SessionLocal()
-    try:
-        stats = verify_linkedin_postings(db, settings=settings)
-        logger.info(
-            "linkedin_verify_run checked=%d open=%d closed=%d inconclusive=%d "
-            "skipped=%d errors=%d throttled=%s",
-            stats.checked,
-            stats.open,
-            stats.closed,
-            stats.inconclusive,
-            stats.skipped,
-            stats.errors,
-            stats.throttled,
-        )
-    except Exception:
-        logger.exception("linkedin_verify_failed")
-    finally:
-        db.close()
-
-
 def run_freshness_sweep_job() -> None:
     settings = get_settings()
     db = SessionLocal()
     try:
         outdated = close_outdated_rows(db, settings)
-        disabled_source_stale = close_stale_rows_from_disabled_sources(db, settings)
+        disabled_source_stale = close_stale_rows_from_disabled_sources(
+            db, settings, enabled_sources=[f"official_{source_id}" for source_id in enabled_source_ids()]
+        )
         logger.info(
             "freshness_sweep outdated_closed=%d disabled_source_stale_closed=%d",
             outdated,
@@ -212,18 +164,7 @@ def run_freshness_sweep_job() -> None:
 
 
 def current_source_names() -> Set[str]:
-    platform_sources = {
-        collector.meta.source_name
-        for collector in (
-            LinkedInEmailCollector,
-            LinkedInAuthCollector,
-            Job51AuthCollector,
-            LiepinAuthCollector,
-        )
-    }
-    return platform_sources | {
-        f"official_{source_id}" for source_id in OFFICIAL_COLLECTOR_FACTORIES
-    }
+    return {f"official_{source_id}" for source_id in OFFICIAL_COLLECTOR_FACTORIES}
 
 
 def close_rows_from_removed_sources_job() -> None:
@@ -239,7 +180,7 @@ def close_rows_from_removed_sources_job() -> None:
 
 # A slow boot or a laptop waking from sleep starts jobs after their scheduled
 # time. APScheduler's default 1-second grace would skip those runs and wait a
-# full interval (6 hours for official sources); coalesce runs them once instead.
+# full interval; coalesce runs them once instead.
 SCHEDULER_JOB_DEFAULTS = {"misfire_grace_time": None, "coalesce": True, "max_instances": 1}
 FRESHNESS_SWEEP_INTERVAL_MINUTES = 60
 
@@ -249,34 +190,24 @@ def build_scheduler(scheduler_class: Type[BaseScheduler] = BlockingScheduler) ->
     scheduler = scheduler_class(timezone="UTC", job_defaults=SCHEDULER_JOB_DEFAULTS)
     now = datetime.now(timezone.utc)
     for job, minutes in (
-        (run_linkedin_email_collector, settings.scheduler_linkedin_email_interval_minutes),
-        (run_linkedin_auth_collector, settings.linkedin_polling_interval_minutes),
-        (run_job51_auth_collector, settings.job51_polling_interval_minutes),
-        (run_liepin_auth_collector, settings.liepin_polling_interval_minutes),
         (run_llm_rerank_job, settings.llm_rerank_interval_minutes),
         (run_freshness_sweep_job, FRESHNESS_SWEEP_INTERVAL_MINUTES),
     ):
         scheduler.add_job(job, trigger="interval", minutes=minutes, next_run_time=now)
-    scheduler.add_job(
-        run_linkedin_verification_job,
-        trigger="interval",
-        minutes=settings.linkedin_verify_interval_minutes,
-        next_run_time=now + timedelta(minutes=2),
-    )
     scheduler.add_job(
         run_daily_digest_job,
         trigger="cron",
         hour=settings.scheduler_digest_hour_utc,
         minute=settings.scheduler_digest_minute_utc,
     )
-    for index, source_id in enumerate(OFFICIAL_COLLECTOR_FACTORIES):
+    for index, source_id in enumerate(enabled_source_ids()):
         scheduler.add_job(
             run_registered_official_collector,
             trigger="interval",
             args=[source_id],
             id=f"official_{source_id}",
             minutes=settings.official_source_interval_minutes,
-            next_run_time=now + timedelta(seconds=index * 30),
+            next_run_time=now + timedelta(seconds=index * settings.official_source_stagger_seconds),
         )
     return scheduler
 

@@ -6,7 +6,7 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Not a setting: a stale APP_VERSION in .env must not misreport the running code.
-APP_VERSION = "2.2.4"
+APP_VERSION = "0.1.0"
 
 
 class Settings(BaseSettings):
@@ -14,29 +14,33 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", case_sensitive=False, extra="ignore"
     )
 
-    app_name: str = "JobsRSS"
+    app_name: str = "Sports & Internet Jobs"
     environment: str = "development"
-    database_url: str = "postgresql+psycopg2://jobsrss:jobsrss@postgres:5432/jobsrss"
+    database_url: str = "postgresql+psycopg2://sijobs:sijobs@postgres:5432/sijobs"
     rss_base_url: str = "http://localhost:8000"
 
     scheduler_enabled: bool = True
-    collector_default_timeout_seconds: int = 20
-    collector_default_retries: int = 2
-
-    scheduler_company_interval_minutes: int = 20
-    scheduler_platform_interval_minutes: int = 20
-    scheduler_linkedin_email_interval_minutes: int = 15
-    scheduler_linkedin_email_max_messages: int = 30
     scheduler_digest_hour_utc: int = 1
     scheduler_digest_minute_utc: int = 0
+
     official_sources_enabled: bool = True
+    # Comma-separated source ids (see GET /sources/official). ENABLED_SOURCES,
+    # when set, is an allow-list; DISABLED_SOURCES always wins.
+    enabled_sources: str = ""
+    disabled_sources: str = ""
     official_source_interval_minutes: int = 360
+    official_source_stagger_seconds: int = 20
     official_source_timeout_seconds: int = 30
     official_source_max_jobs_per_source: int = 2000
-    official_source_sea_max_jobs_per_source: int = 150
     official_source_max_pages_per_source: int = 100
-    official_source_stale_after_days: int = 30
+    official_source_stale_after_days: int = 21
     official_source_verify_tls: bool = True
+    # Optional logged-in cookies for job boards that block anonymous search.
+    liepin_cookie: Optional[str] = None
+    zhaopin_cookie: Optional[str] = None
+    job51_cookie: Optional[str] = None
+    boss_cookie: Optional[str] = None
+
     llm_rerank_enabled: bool = False
     llm_provider: str = "openai"
     llm_api_key: Optional[str] = None
@@ -54,27 +58,26 @@ class Settings(BaseSettings):
     llm_rerank_interval_minutes: int = 30
     llm_max_jobs_per_run: int = 60
     llm_commit_every_jobs: int = 20
-    llm_min_rule_score: float = 20
+    llm_min_rule_score: float = 40
     llm_only_unscored: bool = True
     llm_reject_early_career: bool = True
     llm_target_profile: str = (
-        "Senior individual-contributor (Senior, Staff, Principal, Lead) or "
-        "manager-and-above roles in cybersecurity: cloud security, application security, "
-        "IAM/PAM, SOC/SIEM, threat detection, vulnerability management, and security "
-        "architecture. Customer-facing cloud roles (Solutions Architect, Cloud Architect, "
-        "Technical Account Manager, presales, Sales or Customer Engineer) also fit when "
-        "they centre on cloud infrastructure or security and a senior cloud-security "
-        "practitioner would be a strong candidate. The employer should be a large, "
-        "well-known company (Fortune Global 500, major cloud or technology vendor, Big Four "
-        "or global consultancy, multinational); small, unknown or staffing-agency employers "
-        "are at most possible_fit. Locations: Shanghai, Jiangsu/Zhejiang (including "
-        "Hangzhou, Suzhou, Nanjing), Hong Kong, Singapore, Malaysia, and the rest of "
-        "Southeast Asia (Indonesia, Thailand, Vietnam, Philippines). Chinese- and "
-        "English-language roles both fit. Junior, graduate, intern and mid-level roles "
-        "below senior level are not a fit."
+        "Director / head-level (or senior manager) roles in mainland China, Shanghai first, "
+        "then Jiangsu/Zhejiang. Candidate: 18 years across sports brands (adidas product ops "
+        "and supply chain, The North Face supply chain and business ops, Nike dealer business "
+        "planning and DTC/wholesale analytics) and top Chinese internet platforms (Ant Group "
+        "client expansion and platform ops P7, Pinduoduo merchant recruitment, Dewu director "
+        "of merchant recruitment and brand ops D8, JD footwear buying P8, Vipshop head of "
+        "business V7 for Nike and adidas, sports footwear category). Fits: merchant "
+        "recruitment and operations (招商/商家运营), category management and buying "
+        "(品类/采销/买手), brand partnerships and BD, e-commerce operations, channel and "
+        "dealer management, merchandising and business planning, supply chain, strategy and "
+        "data analysis, at sports, outdoor and apparel brands, sports retail, sports "
+        "internet, e-commerce and internet platforms, and fintech/payment platforms. "
+        "Engineering, design, store-level retail and junior roles are not a fit."
     )
 
-    high_match_threshold: int = 80
+    high_match_threshold: int = 70
     allowed_origins: Annotated[List[str], NoDecode] = Field(
         default_factory=lambda: [
             "http://localhost:3000",
@@ -82,47 +85,6 @@ class Settings(BaseSettings):
         ]
     )
 
-    linkedin_email_enabled: bool = False
-    linkedin_email_imap_host: Optional[str] = None
-    linkedin_email_imap_port: int = 993
-    linkedin_email_username: Optional[str] = None
-    linkedin_email_password: Optional[str] = None
-    linkedin_email_folder: str = "INBOX"
-    linkedin_email_sender_filter: str = "jobs-noreply@linkedin.com"
-    linkedin_email_stale_after_days: int = 14
-
-    linkedin_auth_enabled: bool = False
-    linkedin_auth_username: Optional[str] = None
-    linkedin_auth_password: Optional[str] = None
-    linkedin_auth_storage_state_path: Optional[str] = None
-    linkedin_require_storage_state: bool = True
-    linkedin_search_urls: str = ""
-    linkedin_polling_interval_minutes: int = 20
-    linkedin_auth_stale_after_days: int = 14
-    linkedin_external_enrichment_enabled: bool = True
-    linkedin_external_enrichment_timeout_seconds: int = 20
-    linkedin_strict_location_filter: bool = True
-    linkedin_allowed_locations: str = "Singapore,Malaysia,Hong Kong,Shanghai,Jiangsu,Zhejiang"
-    linkedin_verify_enabled: bool = True
-    linkedin_verify_interval_minutes: int = 60
-    linkedin_verify_max_per_run: int = 20
-    linkedin_verify_recheck_hours: int = 24
-    linkedin_verify_delay_seconds: float = 4.0
-
-    job51_auth_enabled: bool = False
-    job51_auth_username: Optional[str] = None
-    job51_auth_password: Optional[str] = None
-    job51_auth_storage_state_path: Optional[str] = None
-    job51_search_urls: str = ""
-    job51_polling_interval_minutes: int = 20
-
-    liepin_auth_enabled: bool = False
-    liepin_auth_username: Optional[str] = None
-    liepin_auth_password: Optional[str] = None
-    liepin_auth_storage_state_path: Optional[str] = None
-    liepin_search_urls: str = ""
-    liepin_polling_interval_minutes: int = 20
-    platform_stale_after_days: int = 7
     job_max_age_days: int = 60
     job_max_age_undated_days: int = 90
 
@@ -140,6 +102,13 @@ class Settings(BaseSettings):
     def blank_temperature_means_unset(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
+        return value
+
+    @field_validator("llm_target_profile", mode="before")
+    @classmethod
+    def blank_profile_means_default(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return cls.model_fields["llm_target_profile"].default
         return value
 
     @field_validator("allowed_origins", mode="before")

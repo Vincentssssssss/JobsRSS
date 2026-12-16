@@ -21,9 +21,8 @@ from app.normalization.location_standard import (
     standardize_location,
 )
 from app.normalization.normalizer import normalize_job
-from app.official.location import classify_official_location
-
-_SEARCH_PAGE_SOURCES = {"liepin_auth", "job51_auth"}
+from app.official.location import LocationCategory, classify_official_location
+from app.official.registry import source_category
 
 
 @dataclass
@@ -38,13 +37,18 @@ def ingest_collector(db: Session, collector: BaseCollector) -> IngestStats:
     settings = get_settings()
     now = datetime.now(timezone.utc)
     stats = IngestStats()
+    category = source_category(collector.meta.source_name)
     jobs = collector.collect()
     stats.found = len(jobs)
 
     for incoming in jobs:
         try:
             incoming = normalize_job(incoming)
-            incoming.match_score = score_job(incoming.title, incoming.description, incoming.location)
+            if incoming.location_category == LocationCategory.EXCLUDED.value:
+                continue
+            incoming.match_score = score_job(
+                incoming.title, incoming.description, incoming.location, category
+            )
 
             existing = (
                 db.query(Job)
@@ -94,7 +98,9 @@ def ingest_collector(db: Session, collector: BaseCollector) -> IngestStats:
                 existing.location_category = incoming.location_category
                 if incoming.enrichment_source:
                     existing.enrichment_source = incoming.enrichment_source
-                existing.match_score = score_job(existing.title, existing.description, existing.location)
+                existing.match_score = score_job(
+                    existing.title, existing.description, existing.location, category
+                )
                 existing.content_hash = _job_hash(existing)
                 if _llm_input(existing) != previous_llm_input:
                     existing.llm_fit_score = None
@@ -183,43 +189,6 @@ def ingest_collector(db: Session, collector: BaseCollector) -> IngestStats:
             )
             .update({"status": "closed"}, synchronize_session=False)
         )
-    if collector.meta.source_name == "linkedin_auth":
-        if getattr(collector, "skip_publish_due_to_missing_state", False):
-            (
-                db.query(Job)
-                .filter(
-                    Job.source == "linkedin_auth",
-                    Job.status == "active",
-                )
-                .update({"status": "closed"}, synchronize_session=False)
-            )
-        cutoff = datetime.now(timezone.utc) - timedelta(
-            days=settings.linkedin_auth_stale_after_days
-        )
-        (
-            db.query(Job)
-            .filter(
-                Job.source == "linkedin_auth",
-                Job.status == "active",
-                Job.last_seen_at < cutoff,
-            )
-            .update({"status": "closed"}, synchronize_session=False)
-        )
-    # An empty run usually means the login cookie expired or the mailbox was
-    # empty rather than every posting closing, so only age out rows when this
-    # run actually saw jobs.
-    stale_after_days = _found_run_stale_after_days(collector.meta.source_name, settings)
-    if stale_after_days is not None and stats.found > 0:
-        cutoff = datetime.now(timezone.utc) - timedelta(days=stale_after_days)
-        (
-            db.query(Job)
-            .filter(
-                Job.source == collector.meta.source_name,
-                Job.status == "active",
-                Job.last_seen_at < cutoff,
-            )
-            .update({"status": "closed"}, synchronize_session=False)
-        )
     db.commit()
     return stats
 
@@ -287,6 +256,21 @@ def standardize_stored_locations(db: Session) -> int:
     return len(updates)
 
 
+def rescore_rule_scores(db: Session) -> int:
+    """Recompute rule scores of stored rows, so profile.yaml edits reach jobs
+    collected before them."""
+    updates = []
+    rows = db.query(Job.id, Job.source, Job.title, Job.description, Job.location, Job.match_score).order_by(Job.id).all()
+    for job_id, source, title, description, location, current in rows:
+        score = score_job(title, description, location, source_category(source))
+        if score != current:
+            updates.append({"id": job_id, "match_score": score})
+    if updates:
+        db.bulk_update_mappings(Job, updates)
+    db.commit()
+    return len(updates)
+
+
 def _as_utc(value: Optional[datetime]) -> Optional[datetime]:
     if value is None:
         return None
@@ -344,45 +328,21 @@ def close_outdated_rows(db: Session, settings=None, now: Optional[datetime] = No
 
 
 def close_stale_rows_from_disabled_sources(
-    db: Session, settings=None, now: Optional[datetime] = None
+    db: Session, settings=None, now: Optional[datetime] = None, enabled_sources: Iterable[str] = ()
 ) -> int:
     """A disabled collector never runs its own stale check, so apply it here."""
     settings = settings or get_settings()
     now = now or datetime.now(timezone.utc)
-    windows = []
-    if not settings.linkedin_auth_enabled:
-        windows.append((Job.source == "linkedin_auth", settings.linkedin_auth_stale_after_days))
-    if not settings.linkedin_email_enabled:
-        windows.append((Job.source == "linkedin_email", settings.linkedin_email_stale_after_days))
-    if not settings.job51_auth_enabled:
-        windows.append((Job.source == "job51_auth", settings.platform_stale_after_days))
-    if not settings.liepin_auth_enabled:
-        windows.append((Job.source == "liepin_auth", settings.platform_stale_after_days))
-    if not settings.official_sources_enabled:
-        windows.append(
-            (Job.source.startswith("official_"), settings.official_source_stale_after_days)
-        )
-    closed = 0
-    for source_filter, stale_after_days in windows:
-        closed += (
-            db.query(Job)
-            .filter(
-                source_filter,
-                Job.status == "active",
-                Job.last_seen_at < now - timedelta(days=stale_after_days),
-            )
-            .update({"status": "closed"}, synchronize_session=False)
-        )
+    query = db.query(Job).filter(
+        Job.status == "active",
+        Job.last_seen_at < now - timedelta(days=settings.official_source_stale_after_days),
+    )
+    enabled = list(enabled_sources)
+    if settings.official_sources_enabled and enabled:
+        query = query.filter(Job.source.notin_(enabled))
+    closed = query.update({"status": "closed"}, synchronize_session=False)
     db.commit()
     return closed
-
-
-def _found_run_stale_after_days(source: str, settings) -> Optional[int]:
-    if source in _SEARCH_PAGE_SOURCES:
-        return settings.platform_stale_after_days
-    if source == "linkedin_email":
-        return settings.linkedin_email_stale_after_days
-    return None
 
 
 def _is_placeholder(value: str, placeholders: set[str]) -> bool:

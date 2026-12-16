@@ -51,6 +51,7 @@ class JobOut(BaseModel):
     country: Optional[str] = None
     cities: List[str] = Field(default_factory=list)
     location_label: str = ""
+    category: str = ""
 
 
 class JobMarksUpdate(BaseModel):

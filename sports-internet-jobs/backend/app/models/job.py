@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
 from app.normalization.location_standard import decode_cities, location_label
+from app.official.registry import source_category
 
 
 class Job(Base):
@@ -64,3 +65,7 @@ class Job(Base):
     @property
     def location_label(self) -> str:
         return location_label(self.cities, self.country)
+
+    @property
+    def category(self) -> str:
+        return source_category(self.source)

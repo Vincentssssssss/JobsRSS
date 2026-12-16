@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.ordering import JOB_SORTS, job_order
 from app.db.session import get_db
 from app.models.job import Job
+from app.official.registry import OFFICIAL_SOURCE_REGISTRY
 from app.normalization.location_standard import (
     canonical_city,
     canonical_country,
@@ -32,10 +33,11 @@ MARK_FILTERS = {
     "not_viewed": Job.last_viewed_at.is_(None),
 }
 CityParam = Annotated[Optional[str], Query(description="Standard city name(s) or alias(es), comma-separated")]
+CategoryParam = Annotated[Optional[str], Query(description="Company category id(s), comma-separated")]
 CountryParam = Annotated[Optional[str], Query(description="Country name(s) or alias(es), comma-separated")]
 SortParam = Annotated[
     str,
-    Query(description="newest: posting date, newest first. ai_score: AI fit score, highest first"),
+    Query(description="relevance: Shanghai, Jiangsu/Zhejiang, rest of mainland, then rule score. newest: posting date. ai_score: AI fit score"),
 ]
 
 
@@ -100,6 +102,7 @@ def _apply_jobs_filters(
     mark: Optional[str] = None,
     city: Optional[str] = None,
     country: Optional[str] = None,
+    category: Optional[str] = None,
 ):
     query = query.filter(Job.match_score >= min_score)
     if mark:
@@ -128,7 +131,15 @@ def _apply_jobs_filters(
                 clause = _text_clause(term.text) | place
             query = query.filter(clause)
     if location_category:
-        query = query.filter(Job.location_category == location_category)
+        query = query.filter(Job.location_category.in_(_split_values(location_category)))
+    if category:
+        categories = set(_split_values(category))
+        query = query.filter(
+            Job.source.in_(
+                [spec.source_name for spec in OFFICIAL_SOURCE_REGISTRY if spec.category in categories]
+                or [""]
+            )
+        )
     query = _apply_location_filters(query, city=city, country=country)
     if min_llm_score is not None:
         query = query.filter(Job.llm_fit_score.is_not(None), Job.llm_fit_score >= min_llm_score)
@@ -149,13 +160,14 @@ def list_jobs(
     q: Optional[str] = Query(default=None),
     offset: int = Query(default=0, ge=0),
     location_category: Optional[str] = Query(default=None),
+    category: CategoryParam = None,
     min_llm_score: Optional[float] = Query(default=None, ge=0, le=100),
     llm_verdict: Optional[str] = Query(default=None),
     status: Optional[str] = Query(default="active"),
     mark: Optional[str] = Query(default=None),
     city: CityParam = None,
     country: CountryParam = None,
-    sort: SortParam = "newest",
+    sort: SortParam = "relevance",
 ):
     if sort not in JOB_SORTS:
         raise HTTPException(status_code=422, detail=f"Unknown sort: {sort}")
@@ -166,6 +178,7 @@ def list_jobs(
         source=source,
         q=q,
         location_category=location_category,
+        category=category,
         min_llm_score=min_llm_score,
         llm_verdicts=llm_verdicts,
         llm_verdict_raw=llm_verdict,
@@ -184,6 +197,7 @@ def jobs_count(
     source: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
     location_category: Optional[str] = Query(default=None),
+    category: CategoryParam = None,
     min_llm_score: Optional[float] = Query(default=None, ge=0, le=100),
     llm_verdict: Optional[str] = Query(default=None),
     status: Optional[str] = Query(default="active"),
@@ -198,6 +212,7 @@ def jobs_count(
         source=source,
         q=q,
         location_category=location_category,
+        category=category,
         min_llm_score=min_llm_score,
         llm_verdicts=llm_verdicts,
         llm_verdict_raw=llm_verdict,
@@ -217,6 +232,7 @@ def jobs_source_counts(
     source: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
     location_category: Optional[str] = Query(default=None),
+    category: CategoryParam = None,
     min_llm_score: Optional[float] = Query(default=None, ge=0, le=100),
     llm_verdict: Optional[str] = Query(default=None),
     status: Optional[str] = Query(default="active"),
@@ -231,6 +247,7 @@ def jobs_source_counts(
         source=source,
         q=q,
         location_category=location_category,
+        category=category,
         min_llm_score=min_llm_score,
         llm_verdicts=llm_verdicts,
         llm_verdict_raw=llm_verdict,
@@ -256,6 +273,7 @@ def jobs_locations(
     source: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
     location_category: Optional[str] = Query(default=None),
+    category: CategoryParam = None,
     min_llm_score: Optional[float] = Query(default=None, ge=0, le=100),
     llm_verdict: Optional[str] = Query(default=None),
     status: Optional[str] = Query(default="active"),
@@ -270,6 +288,7 @@ def jobs_locations(
         source=source,
         q=q,
         location_category=location_category,
+        category=category,
         min_llm_score=min_llm_score,
         llm_verdicts=llm_verdicts,
         llm_verdict_raw=llm_verdict,

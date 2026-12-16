@@ -776,3 +776,63 @@ body {
   margin: 0;
   color: var(--muted);
 }
+
+.coverage {
+  padding: 12px 18px;
+}
+
+.coverage-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px 24px;
+  margin-top: 12px;
+}
+
+.coverage-group h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.coverage-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coverage-group li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+
+.coverage-group li.pending {
+  color: var(--muted);
+}
+
+.coverage-source {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.coverage-source:disabled {
+  cursor: default;
+}
+
+.coverage-group li.live .coverage-source:hover {
+  text-decoration: underline;
+}
+
+.coverage-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}

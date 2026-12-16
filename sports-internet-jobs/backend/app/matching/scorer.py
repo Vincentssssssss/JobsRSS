@@ -1,7 +1,10 @@
 """Rule-based relevance score (0-100) from the candidate profile. It ranks jobs
 until LLM fit scoring is switched on; the LLM reranker uses it as a gate."""
 
+from typing import Optional
+
 from app.official.location import LocationCategory, classify_official_location
+from app.official.registry import SPORTS_CATEGORIES
 from app.profile import get_profile, matches_any
 
 LOCATION_POINTS = {
@@ -12,7 +15,9 @@ LOCATION_POINTS = {
 }
 
 
-def score_job(title: str, description: str, location: str) -> float:
+def score_job(
+    title: str, description: str, location: str, category: Optional[str] = None
+) -> float:
     profile = get_profile()
     title = title or ""
     blob = f"{title} {description or ''}"
@@ -32,7 +37,7 @@ def score_job(title: str, description: str, location: str) -> float:
     elif matches_any(title, profile.senior_seniority):
         score += 15
 
-    if matches_any(blob, profile.industry):
+    if category in SPORTS_CATEGORIES or matches_any(blob, profile.industry):
         score += 10
 
     score += LOCATION_POINTS.get(classify_official_location(location), 0)

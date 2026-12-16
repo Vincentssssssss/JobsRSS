@@ -2,7 +2,14 @@ from sqlalchemy import case, desc, func
 
 from app.models.job import Job
 
-JOB_SORTS = ("newest", "ai_score")
+JOB_SORTS = ("relevance", "newest", "ai_score")
+
+LOCATION_RANK = case(
+    (Job.location_category == "confirmed_shanghai", 0),
+    (Job.location_category == "confirmed_yangtze_delta", 1),
+    (Job.location_category == "confirmed_mainland", 2),
+    else_=3,
+)
 
 
 def job_date():
@@ -25,4 +32,8 @@ def job_order(sort: str):
             desc(unscored_rule_score).nulls_last(),
             *newest_first(),
         )
+    if sort == "relevance":
+        # Shanghai first, then Jiangsu/Zhejiang, then the rest of the mainland;
+        # within each, the profile rule score, then newest.
+        return (LOCATION_RANK, desc(Job.match_score), *newest_first())
     return newest_first()
