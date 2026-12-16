@@ -39,7 +39,12 @@ from app.official.collectors.beisen_keyword import (
 )
 from app.official.collectors.bilibili import BilibiliOfficialCollector
 from app.official.collectors.dewu import DewuOfficialCollector
+from app.official.collectors.boss import BossCollector
 from app.official.collectors.jd import JDOfficialCollector
+from app.official.collectors.job51 import Job51Collector
+from app.official.collectors.liepin import LiepinCollector
+from app.official.collectors.linkedin import LinkedInCollector
+from app.official.collectors.zhaopin import ZhaopinCollector
 from app.official.collectors.kuaishou import KuaishouOfficialCollector
 from app.official.collectors.meituan import MeituanOfficialCollector
 from app.official.collectors.migu import MiguOfficialCollector
@@ -108,6 +113,11 @@ OFFICIAL_COLLECTOR_FACTORIES: Dict[str, Callable[[], BaseCollector]] = {
     "vf": VfOfficialCollector,
     "columbia": ColumbiaOfficialCollector,
     "anta": AntaOfficialCollector,
+    "liepin": LiepinCollector,
+    "zhaopin": ZhaopinCollector,
+    "job51": Job51Collector,
+    "boss": BossCollector,
+    "linkedin": LinkedInCollector,
     "anta_stores": AntaStoresCollector,
     "fila_stores": FilaStoresCollector,
     "amer_sports_cn": AmerSportsChinaCollector,

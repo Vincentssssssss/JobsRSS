@@ -1,6 +1,14 @@
 from urllib.parse import parse_qs, urlparse
 
-from app.official.collectors.job51 import job51_search_url, parse_job51_jobs
+import pytest
+
+from app.official.collectors.job51 import (
+    JOB51_MAX_FAILED_RESETS,
+    Job51Collector,
+    job51_search_url,
+    parse_job51_jobs,
+)
+from app.official.collectors.job_board import BoardBlocked
 from app.official.location import LocationCategory
 
 PAYLOAD = {
@@ -46,6 +54,36 @@ def test_parses_51job_items():
     assert row["description"].startswith("薪资 1-1.8万·13薪 | 经验 5年及以上 | 学历 本科")
     assert "招商战略与目标管理" in row["description"]
     assert row["posted_at"] == "2026-12-15 11:10:52"
+
+
+class FakeSession:
+    def __init__(self):
+        self.resets = 0
+
+    def reset(self):
+        self.resets += 1
+
+
+def test_51job_retries_in_fresh_context(monkeypatch):
+    answers = iter([None, PAYLOAD])
+    monkeypatch.setattr(Job51Collector, "_load", staticmethod(lambda *args: next(answers)))
+    session = FakeSession()
+
+    rows, more = Job51Collector().search_page(session, "买手", "020000", 0)
+
+    assert session.resets == 1
+    assert len(rows) == 1
+
+
+def test_51job_stops_after_repeated_failed_resets(monkeypatch):
+    monkeypatch.setattr(Job51Collector, "_load", staticmethod(lambda *args: None))
+    collector = Job51Collector()
+    session = FakeSession()
+
+    for _ in range(JOB51_MAX_FAILED_RESETS - 1):
+        assert collector.search_page(session, "买手", "020000", 0) == ([], False)
+    with pytest.raises(BoardBlocked):
+        collector.search_page(session, "买手", "020000", 0)
 
 
 def test_51job_search_url_carries_keyword_and_area():
