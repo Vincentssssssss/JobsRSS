@@ -1,0 +1,11 @@
+.env
+secrets/
+backups/
+__pycache__/
+.pytest_cache/
+*.pyc
+backend/.venv/
+frontend/node_modules/
+frontend/.next/
+frontend/npm-debug.log*
+frontend/tsconfig.tsbuildinfo

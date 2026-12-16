@@ -1,0 +1,52 @@
+name: Sports & Internet Jobs CI
+
+on:
+  pull_request:
+    paths:
+      - "sports-internet-jobs/**"
+      - ".github/workflows/sports-internet-jobs-ci.yml"
+  push:
+    branches:
+      - main
+      - cursor/**
+    paths:
+      - "sports-internet-jobs/**"
+      - ".github/workflows/sports-internet-jobs-ci.yml"
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sports-internet-jobs/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sports-internet-jobs/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: sports-internet-jobs/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+  compose-config:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sports-internet-jobs
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose config --quiet
