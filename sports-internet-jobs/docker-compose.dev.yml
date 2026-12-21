@@ -1,0 +1,16 @@
+# Development override: run the checked-out code instead of the copy baked into
+# the images, so `git pull` + recreate applies changes without a rebuild.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+services:
+  api:
+    volumes:
+      - ./backend:/app
+  worker:
+    volumes:
+      - ./backend:/app
+  frontend:
+    command: sh -c "npm run build && exec npm run start -- --hostname 0.0.0.0 --port 3000"
+    volumes:
+      - ./frontend/app:/app/app:ro
+      - ./frontend/package.json:/app/package.json:ro
+      - ./frontend/next.config.ts:/app/next.config.ts:ro

@@ -1,0 +1,302 @@
+# Candidate profile: drives keyword searches on large portals and the
+# rule-based relevance score. Edit freely; the worker reads it on each run.
+version: 1
+profile_name: senior-sports-internet-commerce-china
+
+# Searched one by one on portals that hold thousands of unrelated roles
+# (internet platforms, job boards). Keep them short: portals match substrings.
+search_keywords:
+  - 招商
+  - 商家运营
+  - 品类运营
+  - 品类
+  - 采销
+  - 采购
+  - 买手
+  - 品牌运营
+  - 品牌合作
+  - 品牌
+  - 商务
+  - BD
+  - 电商运营
+  - 电商
+  - 渠道
+  - 经销商
+  - 商品企划
+  - 商品运营
+  - 商品
+  - 供应链
+  - 商业计划
+  - 策略
+  - 数据分析
+  - 行业运营
+  - 大客户
+  - KA
+  - 客户拓展
+  - 平台运营
+  - 商户
+  - 分销
+  - 零售运营
+  - 运动
+  - 鞋服
+  - 户外
+  - 体育
+
+# Narrower list for job boards, combined with each target city.
+job_board_keywords:
+  - 招商总监
+  - 招商运营
+  - 商家运营
+  - 品类运营
+  - 采销
+  - 买手
+  - 品牌运营
+  - 品牌合作
+  - 电商运营总监
+  - 渠道总监
+  - 经销商管理
+  - 商品企划
+  - 商品运营
+  - 供应链总监
+  - 商业计划
+  - 运动 品牌
+  - 运动鞋服
+  - 户外 品牌
+  - 体育 运营
+
+job_board_cities:
+  - 上海
+  - 杭州
+  - 苏州
+  - 南京
+  - 宁波
+  - 北京
+  - 深圳
+  - 广州
+
+# Title words that put a role in scope. "core" earns the most.
+role_keywords:
+  core:
+    - 招商
+    - 商家运营
+    - 商家发展
+    - 商家增长
+    - 品类运营
+    - 品类经理
+    - 品类负责人
+    - 品类总监
+    - 品类管理
+    - 采销
+    - 采购
+    - 买手
+    - buyer
+    - buying
+    - merchandis
+    - 商品企划
+    - 商品运营
+    - 商品管理
+    - 商品总监
+    - 品牌运营
+    - 品牌合作
+    - 品牌发展
+    - 品牌招商
+    - 品牌商务
+    - 商务拓展
+    - 商务负责人
+    - 商务总监
+    - 商务经理
+    - 行业运营
+    - 行业负责人
+    - 经销商
+    - 加盟
+    - 渠道
+    - distributor
+    - wholesale
+    - channel
+    - key account
+    - 大客户
+    - KA
+    - 客户拓展
+    - 电商运营
+    - 电商负责人
+    - 电商总监
+    - 电商经理
+    - e-commerce
+    - ecommerce
+    - digital commerce
+    - marketplace
+    - 平台运营
+    - 业务运营
+    - 供应链
+    - supply chain
+    - 计划
+    - planning
+    - demand
+    - 商业分析
+    - 商业计划
+    - business plan
+    - 数据分析
+    - analytics
+    - 策略
+    - strategy
+    - 战略
+    - BD
+    - business development
+    - partnership
+    - 合作伙伴
+    - category
+    - merchant
+    - seller
+    - brand management
+    - brand partner
+    - dealer
+    - franchise
+    - sourcing
+    - commercial planning
+    - business planning
+    - account manager
+    - account director
+    - omni-channel
+    - omnichannel
+    - 全渠道
+    - 线上
+    - 天猫
+    - 京东
+    - 抖音
+    - 直播
+    - 业务分析
+    - 经营分析
+    - 投资者关系
+    - 商业化
+    - 商户
+    - 收单
+    - 分销
+    - 零售运营
+    - 区域运营
+  adjacent:
+    - 运营
+    - operation
+    - 销售
+    - sales
+    - 零售
+    - retail
+    - 直营
+    - DTC
+    - 门店
+    - 市场
+    - marketing
+    - 产品运营
+    - 产品经理
+    - product
+    - 营销
+    - 增长
+    - growth
+    - 项目管理
+    - 商务
+    - commercial
+    - 业务
+    - 分析
+
+seniority_keywords:
+  top:
+    - 总监
+    - 负责人
+    - head
+    - director
+    - vp
+    - 副总裁
+    - 总经理
+    - general manager
+    - gm
+    - 合伙人
+    - leader
+  senior:
+    - 高级经理
+    - 资深
+    - 专家
+    - senior manager
+    - lead
+    - principal
+    - 经理
+    - manager
+    - 高级
+
+# Signals that the job sits in the sports / outdoor / apparel world.
+industry_keywords:
+  - 运动
+  - 体育
+  - 鞋
+  - 服饰
+  - 鞋服
+  - 户外
+  - 跑步
+  - 篮球
+  - 足球
+  - 健身
+  - 潮流
+  - 球鞋
+  - sports
+  - sport
+  - footwear
+  - apparel
+  - outdoor
+  - running
+  - basketball
+  - sneaker
+  - athletic
+  - fitness
+
+# Hard negatives: early-career postings score 0 (they are still stored).
+negative_keywords:
+  - 实习
+  - 实习生
+  - 校招
+  - 应届
+  - 管培生
+  - 管理培训生
+  - intern
+  - internship
+  - graduate program
+  - campus
+
+# Roles clearly outside the profile; they keep a low score but stay visible.
+off_profile_keywords:
+  - 开发工程师
+  - 研发
+  - 算法
+  - 测试工程师
+  - 前端
+  - 后端
+  - java
+  - golang
+  - python
+  - c++
+  - android
+  - ios
+  - 架构师
+  - 运维
+  - 设计师
+  - 客服
+  - 店员
+  - 导购
+  - 店长
+  - 收银
+  - 仓管
+  - 司机
+  - 普工
+  - 财务
+  - 会计
+  - 法务
+  - 律师
+  - 行政
+  - 前台
+  - hr
+  - 人力资源
+  - 招聘
+  - engineer
+  - developer
+  - software
+  - sales associate
+  - store manager
+  - cashier
+  - warehouse associate
