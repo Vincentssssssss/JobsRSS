@@ -33,10 +33,11 @@ docker compose up -d --build
 - API: http://localhost:8100/jobs, http://localhost:8100/docs
 - Source coverage: http://localhost:8100/sources/official
 
-The worker starts every collector at boot, staggered 20 s apart. The first full
-pass takes roughly 30–60 minutes (large portals are searched keyword by keyword);
-jobs appear in the portal as each source finishes. `scripts/smoke_test.sh`
-checks a running stack.
+The worker starts every collector at boot, staggered 20 s apart, and repeats
+every 6 hours. Company portals finish within about 20 minutes; the job boards
+search every keyword in every city and take 15–40 minutes each. Jobs appear in
+the portal as each source finishes. `scripts/smoke_test.sh` checks a running
+stack.
 
 To collect everything once, now, in parallel (e.g. after a fresh install):
 
@@ -44,6 +45,19 @@ To collect everything once, now, in parallel (e.g. after a fresh install):
 docker compose run --rm worker python scripts/refresh_all.py --skip-rescore --workers 6
 docker compose run --rm worker python scripts/refresh_all.py --skip-rescore --sources anta,nike
 ```
+
+To export the collected jobs as CSV (UTF-8 with BOM, opens in Excel; sorted
+Shanghai → Jiangsu/Zhejiang → other, then by relevance):
+
+```bash
+docker compose run --rm --no-deps -T worker python scripts/export_csv.py > sports-internet-jobs.csv
+docker compose run --rm --no-deps -T worker python scripts/export_csv.py --min-score 50 > strong.csv
+```
+
+Columns: region, city, relevance, company, title, industry, industry_basis,
+source, posted_at, first_seen_at, last_seen_at, status, url. Job-board rows get
+the industry of the tracked company named in the employer field
+(`industry_basis = employer name`), otherwise "Job board".
 
 To try one collector without a database:
 
@@ -134,9 +148,13 @@ Rules applied to every source:
   dropped (`backend/app/official/location.py`). Multi-city postings count if any
   city is on the mainland and are filed under their best city.
 - **Brands** (`scope: all`) keep every mainland posting.
-- **Platforms and job boards** (`scope: keyword`) are searched with each
-  keyword in `search_keywords` (job boards: `job_board_keywords` ×
-  `job_board_cities`) and keep only titles matching the profile's role words.
+- **Platforms and job boards** (`scope: keyword`) keep only titles matching
+  the profile's role words. Job boards search every `job_board_keywords` entry
+  in every `job_board_cities` city (上海, 杭州, 苏州, 南京, 宁波, 北京, 深圳, 广州),
+  Shanghai first, up to `JOB_BOARD_MAX_JOBS_PER_SOURCE` (20,000) rows or
+  `JOB_BOARD_RUN_BUDGET_SECONDS` (40 min) per run. Throttled searches are
+  retried after 15 s and 45 s; three failed searches in a row stop that board
+  until its next run, keeping what it already collected.
 - Postings missing from their source for `OFFICIAL_SOURCE_STALE_AFTER_DAYS`
   (21) are closed. Age-based closing (`JOB_MAX_AGE_DAYS`) is off by default,
   because large platforms keep roles open for months.
@@ -163,7 +181,7 @@ The portal (same layout as JobsRSS):
   then other cities, each by rule score. Newest and AI score sorts are also there.
 - Chips: **Region** (上海 / 江浙沪 / 江浙 / 其他城市 / 未注明), **Industry**
   (sports & outdoor, internet & e-commerce, fintech, job boards), **Relevance**
-  (Any, ≥30 default, ≥50, ≥70), **AI** (off until LLM scoring is enabled), **Mine**
+  (Any, ≥30 default, ≥50, ≥70, ≥80), **AI** (off until LLM scoring is enabled), **Mine**
   (favorites, applied, not viewed).
 - **Source coverage** lists every company in the registry with its live job
   count; click one to see its jobs.

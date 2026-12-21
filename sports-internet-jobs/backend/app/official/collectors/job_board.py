@@ -23,9 +23,10 @@ logger = logging.getLogger(__name__)
 
 REQUEST_DELAY_SECONDS = 1.5
 PAGES_PER_QUERY = 3
-# One board run must not hold the worker for hours; whatever is collected by
-# then is kept.
-RUN_BUDGET_SECONDS = 900
+# Boards throttle bursts ("flag=0", HTTP 5xx); a failed page is retried after
+# these pauses, and a board that keeps failing is stopped.
+RETRY_DELAYS_SECONDS = (15.0, 45.0)
+MAX_CONSECUTIVE_FAILED_QUERIES = 3
 BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -88,6 +89,7 @@ class JobBoardCollector(OfficialCollectorBase):
     naive_timezone = CHINA_TIMEZONE
     city_codes: Dict[str, str] = {}
     request_delay_seconds: float = REQUEST_DELAY_SECONDS
+    retry_delays_seconds: Tuple[float, ...] = RETRY_DELAYS_SECONDS
 
     def __init__(self, source_id: str, parser_name: str, method: str = "json") -> None:
         super().__init__(get_official_source(source_id), method=method, parser_name=parser_name)
@@ -119,12 +121,15 @@ class JobBoardCollector(OfficialCollectorBase):
         if not self.ready():
             return []
         settings = get_settings()
-        limit = settings.official_source_max_jobs_per_source
+        limit = settings.job_board_max_jobs_per_source
         pages = max(1, min(PAGES_PER_QUERY, settings.official_source_max_pages_per_source))
-        deadline = time.monotonic() + RUN_BUDGET_SECONDS
+        # One board run must not hold the worker for hours; whatever is
+        # collected by then is kept.
+        deadline = time.monotonic() + settings.job_board_run_budget_seconds
         rows: List[Dict[str, Any]] = []
         seen: set = set()
         requests_sent = 0
+        failed_queries = 0
         with self.open_session() as session:
             for keyword, city, code in self.queries():
                 for page in range(pages):
@@ -134,7 +139,7 @@ class JobBoardCollector(OfficialCollectorBase):
                         time.sleep(self.request_delay_seconds)
                     requests_sent += 1
                     try:
-                        parsed, has_more = self.search_page(session, keyword, code, page)
+                        parsed, has_more = self._search_with_retry(session, keyword, code, page)
                     except BoardBlocked as exc:
                         logger.warning("%s stopped: %s", self.spec.source_id, exc)
                         return rows[:limit]
@@ -143,7 +148,16 @@ class JobBoardCollector(OfficialCollectorBase):
                             "%s search %s/%s page %s failed: %s",
                             self.spec.source_id, keyword, city, page, exc,
                         )
+                        if page == 0:
+                            failed_queries += 1
+                            if failed_queries >= MAX_CONSECUTIVE_FAILED_QUERIES:
+                                logger.warning(
+                                    "%s stopped after %d failed searches in a row",
+                                    self.spec.source_id, failed_queries,
+                                )
+                                return rows[:limit]
                         break
+                    failed_queries = 0
                     relevant = 0
                     for row in parsed:
                         if not self.accepts(row["title"], row["location"]):
@@ -158,3 +172,14 @@ class JobBoardCollector(OfficialCollectorBase):
                     if not has_more or not relevant:
                         break
         return rows[:limit]
+
+    def _search_with_retry(
+        self, session: Any, keyword: str, city_code: str, page: int
+    ) -> Tuple[List[Dict[str, Any]], bool]:
+        for delay in self.retry_delays_seconds:
+            try:
+                return self.search_page(session, keyword, city_code, page)
+            except (httpx.HTTPError, ValueError, KeyError) as exc:
+                logger.info("%s retrying in %.0fs after: %s", self.spec.source_id, delay, exc)
+                time.sleep(delay)
+        return self.search_page(session, keyword, city_code, page)

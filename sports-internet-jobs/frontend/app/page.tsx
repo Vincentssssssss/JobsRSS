@@ -364,13 +364,14 @@ const INDUSTRY_CHIPS: Array<{ value: string; label: string }> = [
   { value: "job_board", label: "Job boards" },
 ];
 
-type RelevanceLevel = "0" | "30" | "50" | "70";
+type RelevanceLevel = "0" | "30" | "50" | "70" | "80";
 const DEFAULT_RELEVANCE: RelevanceLevel = "30";
 const RELEVANCE_LEVELS: Array<{ value: RelevanceLevel; label: string; title: string }> = [
   { value: "0", label: "Any", title: "Every collected job, including store, engineering and junior roles" },
   { value: "30", label: "≥ 30", title: "Hides roles outside the profile (default)" },
   { value: "50", label: "≥ 50", title: "Profile role at manager level or in a target city" },
   { value: "70", label: "≥ 70", title: "Profile role, senior, in Shanghai or Jiangsu/Zhejiang" },
+  { value: "80", label: "≥ 80", title: "Strongest rule matches: senior profile role at a target company in a target city" },
 ];
 
 const DEFAULT_LIMIT = 500;
@@ -1194,7 +1195,7 @@ export default function HomePage() {
           <div className="chips">
             {summary.by_source.map((item) => (
               <span key={item.source} className="chip">
-                {item.source}: {item.count}
+                {sourceCompany[item.source] ?? shortSource(item.source)}: {item.count}
               </span>
             ))}
           </div>

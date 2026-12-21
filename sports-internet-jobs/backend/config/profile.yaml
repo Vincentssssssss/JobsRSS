@@ -70,6 +70,9 @@ job_board_cities:
   - 苏州
   - 南京
   - 宁波
+  - 北京
+  - 深圳
+  - 广州
 
 # Title words that put a role in scope. "core" earns the most.
 role_keywords:

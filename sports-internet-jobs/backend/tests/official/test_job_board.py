@@ -54,6 +54,44 @@ def test_board_block_keeps_collected_rows(monkeypatch):
     assert [row["source_job_id"] for row in board.fetch_raw()] == ["1"]
 
 
+class FlakyBoard(FakeBoard):
+    """Fails the first ``failures`` calls of each query, then answers."""
+
+    def __init__(self, pages, failures, queries):
+        super().__init__(pages)
+        self.failures = failures
+        self._queries = queries
+
+    def queries(self):
+        return self._queries
+
+    def search_page(self, session, keyword, city_code, page):
+        self.calls.append((keyword, page))
+        if sum(1 for call in self.calls if call == (keyword, page)) <= self.failures:
+            raise ValueError("Liepin flag=0 msg=None")
+        return self.pages.get((keyword, page), ([], False))
+
+
+def test_board_retries_a_throttled_page(monkeypatch):
+    pauses = []
+    monkeypatch.setattr(job_board.time, "sleep", pauses.append)
+    board = FlakyBoard({("招商总监", 0): ([_row("1", "招商总监")], False)}, failures=2,
+                       queries=[("招商总监", "上海", "sh")])
+
+    assert [row["source_job_id"] for row in board.fetch_raw()] == ["1"]
+    assert pauses == list(job_board.RETRY_DELAYS_SECONDS)
+
+
+def test_board_stops_after_repeated_failed_searches(monkeypatch):
+    monkeypatch.setattr(job_board.time, "sleep", lambda seconds: None)
+    keywords = [f"k{index}" for index in range(6)]
+    board = FlakyBoard({}, failures=99, queries=[(keyword, "上海", "sh") for keyword in keywords])
+
+    assert board.fetch_raw() == []
+    attempts = len(job_board.RETRY_DELAYS_SECONDS) + 1
+    assert len(board.calls) == job_board.MAX_CONSECUTIVE_FAILED_QUERIES * attempts
+
+
 def test_board_queries_follow_profile_city_order(monkeypatch):
     queries = job_board.board_queries({"杭州": "hz", "上海": "sh"})
 
