@@ -2,7 +2,9 @@
 
 Official sources carry their company's registry category. Job-board rows are
 posted by any employer, so they take the category of the tracked company whose
-name appears in the employer name, or "job_board" when none does."""
+name appears in the employer name; failing that, the industry is read from the
+job text (sports words first, then fintech, then internet/e-commerce), and only
+rows with none of those stay "job_board"."""
 
 import csv
 import re
@@ -10,6 +12,14 @@ from typing import IO, Iterable, List, Optional, Sequence, Tuple
 
 from app.models.job import Job
 from app.official.registry import CATEGORY_LABELS, OFFICIAL_SOURCE_BY_ID, OFFICIAL_SOURCE_REGISTRY
+from app.profile import get_profile, matches_any
+
+INDUSTRY_LABELS = {**CATEGORY_LABELS, "sports_outdoor": "Sports & outdoor / 运动户外"}
+FINTECH_WORDS = ("支付", "金融科技", "收单", "聚合支付", "跨境支付", "fintech", "payment")
+INTERNET_WORDS = (
+    "电商", "互联网", "平台", "直播", "天猫", "淘宝", "抖音", "快手", "京东", "拼多多",
+    "小红书", "得物", "唯品会", "小程序", "O2O", "e-commerce", "ecommerce",
+)
 
 REGION_LABELS = {
     "confirmed_shanghai": "上海 Shanghai",
@@ -78,7 +88,18 @@ def job_industry(job: Job, matchers: Sequence[Tuple[re.Pattern, str]]) -> Tuple[
     for pattern, category in matchers:
         if pattern.search(job.company or ""):
             return category, "employer name"
-    return "job_board", "job board, employer not tracked"
+    headline = f"{job.title} {job.company}"
+    text = f"{headline} {job.description or ''}"
+    rules = (
+        ("sports_outdoor", get_profile().industry),
+        ("fintech", FINTECH_WORDS),
+        ("internet_platform", INTERNET_WORDS),
+    )
+    for value, basis in ((headline, "job title or employer"), (text, "job description")):
+        for category, words in rules:
+            if matches_any(value, words):
+                return category, basis
+    return "job_board", "job board, industry not stated"
 
 
 def source_label(source: str) -> str:
@@ -102,7 +123,7 @@ def export_rows(jobs: Iterable[Job]) -> List[dict]:
                 "relevance": int(round(job.match_score or 0)),
                 "company": job.company,
                 "title": job.title,
-                "industry": CATEGORY_LABELS.get(category, category),
+                "industry": INDUSTRY_LABELS.get(category, category),
                 "industry_basis": basis,
                 "source": source_label(job.source),
                 "posted_at": _iso(job.posted_at),

@@ -32,13 +32,26 @@ def test_job_board_rows_match_tracked_employers_by_name():
     assert job_industry(_job("official_liepin", "The North Face 中国"), matchers)[0] == "outdoor_brand"
     assert job_industry(_job("official_zhaopin", "某上海大型批发/零售公司"), matchers) == (
         "job_board",
-        "job board, employer not tracked",
+        "job board, industry not stated",
     )
+
+
+def test_untracked_job_board_employers_get_an_industry_from_the_job_text():
+    matchers = build_company_matchers()
+    sports = _job("official_liepin", "百秋尚美")
+    sports.title = "电商运营总监-运动户外"
+    assert job_industry(sports, matchers) == ("sports_outdoor", "job title or employer")
+    payments = _job("official_liepin", "某支付公司")
+    payments.description = "负责收单商户拓展"
+    assert job_industry(payments, matchers) == ("fintech", "job title or employer")
+    ecommerce = _job("official_zhaopin", "上海某贸易公司")
+    ecommerce.description = "负责天猫旗舰店招商与运营"
+    assert job_industry(ecommerce, matchers) == ("internet_platform", "job description")
 
 
 def test_latin_aliases_need_word_boundaries():
     matchers = build_company_matchers()
-    assert job_industry(_job("official_liepin", "Peakview Consulting"), matchers)[0] == "job_board"
+    assert job_industry(_job("official_liepin", "Peakview Consulting"), matchers)[1] != "employer name"
 
 
 def test_rows_sort_shanghai_first_then_by_relevance():

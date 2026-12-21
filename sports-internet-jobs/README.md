@@ -67,14 +67,14 @@ docker compose run --rm --no-deps worker python scripts/probe_source.py anta
 
 ## What is collected
 
-Active jobs after the first full run (2026-12-16). Shanghai and Jiangsu/Zhejiang are subsets of Jobs; "Strong" is rule score ≥ 60.
+Active jobs after the full run on 2026-12-21. Shanghai and Jiangsu/Zhejiang are subsets of Jobs; "Strong" is rule score ≥ 60.
 
 | Group | Company / board | Jobs | Shanghai | Jiangsu/Zhejiang | Strong | Notes |
 |---|---|---:|---:|---:|---:|---|
-| Sports brand / 运动品牌 | Nike / 耐克 | 58 | 41 | 2 | 17 |  |
-| Sports brand / 运动品牌 | adidas / 阿迪达斯 | 99 | 75 | 2 | 49 |  |
-| Sports brand / 运动品牌 | ANTA Group / 安踏集团 (ANTA, FILA, Descente, Kolon) | 1548 | 215 | 225 | 149 |  |
-| Sports brand / 运动品牌 | Li-Ning / 李宁 | 134 | 6 | 10 | 6 |  |
+| Sports brand / 运动品牌 | Nike / 耐克 | 59 | 41 | 2 | 17 |  |
+| Sports brand / 运动品牌 | adidas / 阿迪达斯 | 105 | 80 | 2 | 54 |  |
+| Sports brand / 运动品牌 | ANTA Group / 安踏集团 (ANTA, FILA, Descente, Kolon) | 1567 | 217 | 227 | 150 |  |
+| Sports brand / 运动品牌 | Li-Ning / 李宁 | 164 | 6 | 12 | 6 |  |
 | Sports brand / 运动品牌 | Xtep / 特步集团 (Xtep, Saucony, Merrell) | 68 | 9 | 1 | 18 |  |
 | Sports brand / 运动品牌 | 361° / 三六一度 | 17 | 0 | 0 | 4 |  |
 | Sports brand / 运动品牌 | PEAK / 匹克 | 7 | 0 | 0 | 0 |  |
@@ -85,8 +85,8 @@ Active jobs after the first full run (2026-12-16). Shanghai and Jiangsu/Zhejiang
 | Sports brand / 运动品牌 | ASICS / 亚瑟士 | 0 | 0 | 0 | 0 | The SuccessFactors feed is ASICS America only; ASICS China recruits through job boards. |
 | Sports brand / 运动品牌 | New Balance / 新百伦 | 0 | 0 | 0 | 0 | Workday currently has no mainland postings; NB China recruits by email (Career_China@newbalance.com). |
 | Sports brand / 运动品牌 | Skechers / 斯凯奇 | 38 | 9 | 4 | 4 |  |
-| Sports brand / 运动品牌 | lululemon / 露露乐蒙 | 600 | 95 | 115 | 21 |  |
-| Sports brand / 运动品牌 | On / 昂跑 | 7 | 6 | 0 | 2 |  |
+| Sports brand / 运动品牌 | lululemon / 露露乐蒙 | 613 | 101 | 115 | 23 |  |
+| Sports brand / 运动品牌 | On / 昂跑 | 8 | 6 | 0 | 2 |  |
 | Sports brand / 运动品牌 | Decathlon / 迪卡侬 | 534 | 116 | 91 | 44 |  |
 | Sports brand / 运动品牌 | Deckers / 德克斯 (HOKA, UGG) | 5 | 4 | 0 | 3 |  |
 | Sports brand / 运动品牌 | Mizuno / 美津浓 | 0 | 0 | 0 | 0 | No careers page or ATS; covered through job boards. |
@@ -94,53 +94,53 @@ Active jobs after the first full run (2026-12-16). Shanghai and Jiangsu/Zhejiang
 | Sports brand / 运动品牌 | Converse / 匡威 | 16 | 13 | 1 | 5 |  |
 | Sports brand / 运动品牌 | ANTA Group stores / 安踏集团门店 (ANTA, Descente) | 0 | 0 | 0 | 0 | Store-floor hiring; disabled by default |
 | Sports brand / 运动品牌 | FILA China stores / 斐乐门店 | 0 | 0 | 0 | 0 | Store-floor hiring; disabled by default |
-| Outdoor brand / 户外品牌 | VF Corp / 威富 (The North Face, Vans, Timberland) | 21 | 20 | 0 | 9 |  |
+| Outdoor brand / 户外品牌 | VF Corp / 威富 (The North Face, Vans, Timberland) | 23 | 22 | 0 | 9 |  |
 | Outdoor brand / 户外品牌 | Columbia Sportswear / 哥伦比亚 | 0 | 0 | 0 | 0 | Workday currently has no mainland postings; China roles appear on Liepin. |
 | Outdoor brand / 户外品牌 | Amer Sports / 亚玛芬 (Arc'teryx, Salomon, Wilson) | 0 | 0 | 0 | 0 | Global careers site; China roles are in amer_sports_cn. |
-| Outdoor brand / 户外品牌 | Amer Sports China / 亚玛芬体育 (Arc'teryx, Salomon, Wilson) | 201 | 100 | 29 | 23 |  |
+| Outdoor brand / 户外品牌 | Amer Sports China / 亚玛芬体育 (Arc'teryx, Salomon, Wilson) | 215 | 112 | 29 | 24 |  |
 | Outdoor brand / 户外品牌 | KAILAS / 凯乐石 | 128 | 1 | 0 | 4 |  |
 | Outdoor brand / 户外品牌 | TOREAD / 探路者 | 0 | 0 | 0 | 0 | No collectable official portal; covered through job boards. |
 | Outdoor brand / 户外品牌 | MOBI GARDEN / 牧高笛 | 0 | 0 | 0 | 0 | No collectable official portal; covered through job boards. |
 | Outdoor brand / 户外品牌 | CAMEL / 骆驼 | 0 | 0 | 0 | 0 | No collectable official portal; covered through job boards. |
 | Outdoor brand / 户外品牌 | Pelliot / 伯希和 | 47 | 0 | 0 | 2 |  |
-| Outdoor brand / 户外品牌 | Beneunder / 蕉下 | 83 | 5 | 0 | 9 |  |
+| Outdoor brand / 户外品牌 | Beneunder / 蕉下 | 85 | 5 | 0 | 9 |  |
 | Outdoor brand / 户外品牌 | Bosideng / 波司登 | 0 | 0 | 0 | 0 | No collectable official portal; covered through job boards. |
-| Sports retail / 运动零售 | Topsports / 滔搏运动 | 531 | 9 | 23 | 1 |  |
+| Sports retail / 运动零售 | Topsports / 滔搏运动 | 533 | 9 | 23 | 1 |  |
 | Sports retail / 运动零售 | Pou Sheng / 宝胜国际 | 10 | 3 | 1 | 1 |  |
-| Sports internet / 体育互联网 | Keep | 33 | 1 | 1 | 2 |  |
+| Sports internet / 体育互联网 | Keep | 34 | 1 | 1 | 2 |  |
 | Sports internet / 体育互联网 | Hupu / 虎扑 (识货) | 5 | 5 | 0 | 2 |  |
 | Sports internet / 体育互联网 | Dongqiudi / 懂球帝 | 6 | 0 | 0 | 0 |  |
 | Sports internet / 体育互联网 | LeFit / 乐刻运动 | 144 | 2 | 61 | 28 |  |
 | Sports internet / 体育互联网 | Super Monkey / 超级猩猩 | 8 | 2 | 0 | 0 |  |
 | Sports internet / 体育互联网 | MIGU / 咪咕 (体育) | 7 | 3 | 4 | 1 |  |
-| Internet & e-commerce / 互联网电商 | Alibaba Group / 阿里巴巴 (淘宝天猫, 阿里国际, 饿了么...) | 1874 | 317 | 1124 | 370 |  |
-| Internet & e-commerce / 互联网电商 | JD.com / 京东 | 664 | 40 | 26 | 26 |  |
-| Internet & e-commerce / 互联网电商 | PDD / 拼多多 (Temu) | 253 | 237 | 0 | 30 |  |
-| Internet & e-commerce / 互联网电商 | ByteDance / 字节跳动 (抖音电商) | 5671 | 2775 | 220 | 766 |  |
-| Internet & e-commerce / 互联网电商 | Dewu / 得物 | 264 | 252 | 1 | 57 |  |
+| Internet & e-commerce / 互联网电商 | Alibaba Group / 阿里巴巴 (淘宝天猫, 阿里国际, 饿了么...) | 1960 | 329 | 1177 | 391 |  |
+| Internet & e-commerce / 互联网电商 | JD.com / 京东 | 676 | 41 | 27 | 27 |  |
+| Internet & e-commerce / 互联网电商 | PDD / 拼多多 (Temu) | 259 | 243 | 0 | 30 |  |
+| Internet & e-commerce / 互联网电商 | ByteDance / 字节跳动 (抖音电商) | 5735 | 2805 | 222 | 775 |  |
+| Internet & e-commerce / 互联网电商 | Dewu / 得物 | 265 | 253 | 1 | 57 |  |
 | Internet & e-commerce / 互联网电商 | Vipshop / 唯品会 | 66 | 11 | 1 | 14 |  |
-| Internet & e-commerce / 互联网电商 | Kuaishou / 快手 | 276 | 12 | 38 | 17 |  |
-| Internet & e-commerce / 互联网电商 | Xiaohongshu / 小红书 | 392 | 372 | 0 | 88 |  |
-| Internet & e-commerce / 互联网电商 | Meituan / 美团 | 1506 | 323 | 49 | 152 |  |
-| Internet & e-commerce / 互联网电商 | Tencent / 腾讯 | 661 | 158 | 7 | 13 |  |
-| Internet & e-commerce / 互联网电商 | NetEase / 网易 (严选) | 614 | 62 | 324 | 56 |  |
-| Internet & e-commerce / 互联网电商 | Bilibili / 哔哩哔哩 | 266 | 261 | 0 | 67 |  |
-| Internet & e-commerce / 互联网电商 | SHEIN / 希音 | 196 | 88 | 10 | 49 |  |
-| Internet & e-commerce / 互联网电商 | Xiaomi / 小米 (有品) | 601 | 202 | 32 | 24 |  |
-| Internet & e-commerce / 互联网电商 | Dingdong / 叮咚买菜 | 34 | 23 | 8 | 17 |  |
-| Internet & e-commerce / 互联网电商 | Trip.com / 携程 | 186 | 152 | 2 | 29 |  |
-| Fintech & payments / 金融科技支付 | Ant Group / 蚂蚁集团 (支付宝) | 440 | 147 | 227 | 98 |  |
+| Internet & e-commerce / 互联网电商 | Kuaishou / 快手 | 285 | 12 | 39 | 17 |  |
+| Internet & e-commerce / 互联网电商 | Xiaohongshu / 小红书 | 397 | 377 | 0 | 88 |  |
+| Internet & e-commerce / 互联网电商 | Meituan / 美团 | 1552 | 332 | 54 | 155 |  |
+| Internet & e-commerce / 互联网电商 | Tencent / 腾讯 | 691 | 159 | 7 | 13 |  |
+| Internet & e-commerce / 互联网电商 | NetEase / 网易 (严选) | 636 | 62 | 339 | 59 |  |
+| Internet & e-commerce / 互联网电商 | Bilibili / 哔哩哔哩 | 276 | 270 | 1 | 67 |  |
+| Internet & e-commerce / 互联网电商 | SHEIN / 希音 | 204 | 93 | 10 | 50 |  |
+| Internet & e-commerce / 互联网电商 | Xiaomi / 小米 (有品) | 482 | 68 | 36 | 24 |  |
+| Internet & e-commerce / 互联网电商 | Dingdong / 叮咚买菜 | 35 | 23 | 9 | 17 |  |
+| Internet & e-commerce / 互联网电商 | Trip.com / 携程 | 192 | 158 | 2 | 29 |  |
+| Fintech & payments / 金融科技支付 | Ant Group / 蚂蚁集团 (支付宝) | 462 | 153 | 241 | 102 |  |
 | Fintech & payments / 金融科技支付 | LianLian / 连连数字 | 36 | 0 | 30 | 12 |  |
 | Fintech & payments / 金融科技支付 | Shouqianba / 收钱吧 | 11 | 7 | 1 | 1 |  |
-| Fintech & payments / 金融科技支付 | Huifu / 汇付天下 | 17 | 5 | 0 | 0 |  |
+| Fintech & payments / 金融科技支付 | Huifu / 汇付天下 | 18 | 5 | 0 | 0 |  |
 | Fintech & payments / 金融科技支付 | Lakala / 拉卡拉 | 0 | 0 | 0 | 0 | No official careers portal; hires through BOSS直聘. |
 | Fintech & payments / 金融科技支付 | China UMS / 银联商务 | 0 | 0 | 0 | 0 |  |
-| Job board / 招聘平台 | Liepin / 猎聘 (job board) | 5000 | 1877 | 3114 | 2962 |  |
-| Job board / 招聘平台 | Zhaopin / 智联招聘 (job board) | 1971 | 484 | 1487 | 636 |  |
-| Job board / 招聘平台 | 51job / 前程无忧 (job board) | 2002 | 691 | 1293 | 842 |  |
-| Job board / 招聘平台 | BOSS Zhipin / BOSS直聘 (job board) | 0 | 0 | 0 | 0 | Needs `BOSS_COOKIE` |
-| Job board / 招聘平台 | LinkedIn (guest search) | 7 | 7 | 0 | 6 |  |
-| **Total** | | **27576** | **9264** | **8566** | **6757** | |
+| Job board / 招聘平台 | Liepin / 猎聘 (job board) | 13175 | 2298 | 5467 | 6302 | Includes headhunter postings with disguised employers (marked 猎头职位) |
+| Job board / 招聘平台 | Zhaopin / 智联招聘 (job board) | 4039 | 671 | 1822 | 988 |  |
+| Job board / 招聘平台 | 51job / 前程无忧 (job board) | 2655 | 867 | 1756 | 1060 | Headless browser; its firewall blocks after a few hundred searches, run resumes next cycle |
+| Job board / 招聘平台 | BOSS Zhipin / BOSS直聘 (job board) | 0 | 0 | 0 | 0 | Needs `BOSS_COOKIE` (logged-in browser cookie) |
+| Job board / 招聘平台 | LinkedIn (guest search) | 12 | 12 | 0 | 11 | Rate-limited (HTTP 429) from datacenter IPs; works better from a home/office network |
+| **Total** | | **38778** | **10037** | **11818** | **10723** | |
 
 Rules applied to every source:
 
