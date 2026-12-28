@@ -1,0 +1,8 @@
+{
+  "terminals": [
+    {
+      "name": "JobsRSS preview",
+      "command": "python3 -m http.server 8080 --directory docs --bind 0.0.0.0"
+    }
+  ]
+}

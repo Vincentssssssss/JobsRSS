@@ -32,10 +32,27 @@
 Safari 打开同一地址，「文件」→「添加到程序坞」。本地预览：
 
 ```bash
-python3 -m http.server 8080 --directory docs
+./scripts/serve.sh
+# 或: python3 -m http.server 8080 --directory docs
 ```
 
 打开 http://127.0.0.1:8080
+
+## 在 Cloud Agent 上预览（不占本机内存）
+
+仓库已配置 `.cursor/environment.json`：Cloud 会话启动后会自动在 **8080** 起静态服务。
+
+1. 用 **Cloud** 打开本仓库的 Agent
+2. 在 Agents Window 打开 **Forwarded Ports**（插头图标），确认 `8080` 已转发（可开 Auto-Forward）
+3. 本机浏览器打开：**http://127.0.0.1:8080**
+
+手动启动（若未自动起）：
+
+```bash
+./scripts/serve.sh
+```
+
+说明：这是会话内预览，不是常驻公网 VPS；会话空闲回收后服务会停。正式给手机用仍走 GitHub Pages。
 
 ## 说明
 
