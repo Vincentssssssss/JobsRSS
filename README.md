@@ -26,7 +26,7 @@ python backend/scripts/export_static_snapshot.py --output-dir docs/data
 ### Related & Archived Sub-apps
 
 - [`sports-internet-jobs/`](sports-internet-jobs/README.md): Sports and internet industry job tracker (mainland China, Shanghai priority).
-- `apps/cny-fx/`: Legacy CNY FX (`对人民币`) mini-app archived out of `docs/` so it is no longer published on JobsRSS's GitHub Pages. This JobsRSS repository is dedicated solely to job collection and display; the CNY FX mini-app should be moved into its own standalone repository and GitHub Pages site.
+- `apps/cny-fx/`: Frozen copy of the CNY FX (`对人民币`) mini-app, kept out of `docs/` so it is not published on JobsRSS's GitHub Pages. This repository only does job collection and display; the FX app now lives in its own repository, [`Vincentssssssss/exchange_rate`](https://github.com/Vincentssssssss/exchange_rate), published at <https://vincentssssssss.github.io/exchange_rate/>. Make FX changes there, not here.
 
 ## Services
 

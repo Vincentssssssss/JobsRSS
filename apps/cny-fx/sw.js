@@ -1,4 +1,7 @@
-const CACHE = "cny-fx-standalone-v1";
+// Every project site on vincentssssssss.github.io shares this origin's caches,
+// so only caches with this app's own prefix may be created or removed.
+const CACHE_PREFIX = "exchange-rate-";
+const CACHE = `${CACHE_PREFIX}v1`;
 const SHELL = [
   "./",
   "./index.html",
@@ -24,7 +27,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE)
+            .map((key) => caches.delete(key))
+        )
       )
   );
   self.clients.claim();
