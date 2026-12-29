@@ -1,89 +1,180 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0b0d10" />
+    <meta name="theme-color" content="#f5f5f7" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="对人民币" />
+    <meta name="apple-mobile-web-app-title" content="JobsRSS" />
     <meta
       name="description"
-      content="一次看完常用外币兑人民币的价格和趋势，不用一个页面一个页面查。"
+      content="JobsRSS Intelligence — cloud and cybersecurity opportunities ranked by MiniMax AI."
     />
-    <title>对人民币</title>
+    <title>JobsRSS Intelligence</title>
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" href="./icon-192.png" type="image/png" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./portal.css" />
   </head>
   <body>
-    <div class="app">
-      <header class="top">
-        <div class="top-text">
-          <p class="eyebrow">个人速览</p>
-          <h1>对人民币</h1>
-          <p id="meta" class="meta">正在读取常用外币趋势…</p>
+    <main class="page" id="app">
+      <section class="hero glass">
+        <div class="hero-top">
+          <div>
+            <h1>
+              JobsRSS Intelligence
+              <span class="version-tag" id="versionTag">v2.2.4</span>
+              <span class="snapshot-tag">Static Snapshot</span>
+            </h1>
+            <p>Cloud and security opportunities ranked for your profile.</p>
+          </div>
+          <div class="actions">
+            <button type="button" class="button primary" id="exportCsvBtn">
+              Export Filtered CSV
+            </button>
+          </div>
         </div>
-        <div class="top-actions">
-          <button id="refreshBtn" class="icon-btn" type="button" aria-label="刷新">
-            刷新
-          </button>
-          <button id="settingsBtn" class="icon-btn" type="button" aria-label="选择货币">
-            货币
-          </button>
-        </div>
-      </header>
-
-      <section class="toolbar" aria-label="时间范围和排序">
-        <div class="seg" role="tablist">
-          <button class="seg-btn" data-range="7" type="button">7日</button>
-          <button class="seg-btn is-on" data-range="30" type="button">30日</button>
-          <button class="seg-btn" data-range="90" type="button">90日</button>
-        </div>
-        <label class="sort-wrap">
-          <span class="sr-only">排序</span>
-          <select id="sortSelect">
-            <option value="default">默认顺序</option>
-            <option value="up">涨幅优先</option>
-            <option value="down">跌幅优先</option>
-          </select>
-        </label>
+        <p class="snapshot-meta" id="snapshotMeta">Loading job snapshot…</p>
       </section>
 
-      <main id="grid" class="grid" aria-live="polite"></main>
-      <p id="empty" class="empty hidden">先在「货币」里勾选要看的外币。</p>
-    </div>
-
-    <div id="sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-      <div class="sheet-backdrop" data-close="sheet"></div>
-      <div class="sheet-panel">
-        <div class="sheet-handle"></div>
-        <div class="sheet-head">
-          <h2 id="sheetTitle">显示哪些货币</h2>
-          <button class="icon-btn" type="button" data-close="sheet">完成</button>
+      <section class="stats" aria-label="Snapshot metrics">
+        <div class="stat glass">
+          <span>Matching Jobs</span>
+          <strong id="statMatching">—</strong>
         </div>
-        <p class="sheet-hint">只影响这一页，不会上传任何数据。</p>
-        <div id="currencyList" class="currency-list"></div>
-      </div>
-    </div>
-
-    <div id="detail" class="sheet hidden" role="dialog" aria-modal="true">
-      <div class="sheet-backdrop" data-close="detail"></div>
-      <div class="sheet-panel detail-panel">
-        <div class="sheet-handle"></div>
-        <div class="sheet-head">
-          <h2 id="detailTitle">详情</h2>
-          <button class="icon-btn" type="button" data-close="detail">关闭</button>
+        <div class="stat glass">
+          <span>AI Strong Fit</span>
+          <strong id="statStrongFit">—</strong>
         </div>
-        <div id="detailBody"></div>
-      </div>
-    </div>
+        <div class="stat glass">
+          <span>AI Possible Fit</span>
+          <strong id="statPossibleFit">—</strong>
+        </div>
+        <div class="stat glass">
+          <span>AI Scored (MiniMax)</span>
+          <strong id="statScored">—</strong>
+        </div>
+      </section>
 
-    <script src="./app.js"></script>
+      <section class="glass filters" aria-label="Filters">
+        <div class="filter-main">
+          <input
+            id="searchInput"
+            class="filter-search"
+            type="search"
+            aria-label="Search"
+            placeholder="Search: cloud security / 架构师 / 上海 / Hong Kong"
+            title="Every word must match. Place names in Chinese or English (上海, Hangzhou, 香港, KL, 新加坡) also match the standardized location."
+          />
+          <select id="locationSelect" aria-label="Location">
+            <option value="">All locations</option>
+          </select>
+          <select id="sortSelect" aria-label="Sort by">
+            <option value="ai_score">Sort: AI score ↓</option>
+            <option value="newest">Sort: Newest posted</option>
+          </select>
+        </div>
+
+        <div class="filter-chips">
+          <div class="chip-group" role="group" aria-label="AI filter" id="aiChips">
+            <span class="chip-group-label">AI</span>
+            <button type="button" class="filter-chip" data-ai="80" title="Strong or possible fit, AI score 80 or more">≥ 80</button>
+            <button type="button" class="filter-chip" data-ai="70" title="Strong or possible fit, AI score 70 or more">≥ 70</button>
+            <button type="button" class="filter-chip on" data-ai="60" title="Strong or possible fit, AI score 60 or more (default)">≥ 60</button>
+            <button type="button" class="filter-chip" data-ai="fit" title="Every job the AI rated a strong or possible fit">Any fit</button>
+            <button type="button" class="filter-chip" data-ai="off" title="No AI filter; set a rule score under More filters">Off</button>
+          </div>
+
+          <div class="chip-group" role="group" aria-label="My marks" id="markChips">
+            <span class="chip-group-label">Mine</span>
+            <button type="button" class="filter-chip on" data-mark="">All</button>
+            <button type="button" class="filter-chip" data-mark="favorited">★ Favorites</button>
+            <button type="button" class="filter-chip" data-mark="applied">Applied</button>
+            <button type="button" class="filter-chip" data-mark="not_applied">Not applied</button>
+            <button type="button" class="filter-chip" data-mark="not_viewed">Not viewed</button>
+          </div>
+
+          <button
+            type="button"
+            class="more-toggle"
+            id="moreToggleBtn"
+            aria-expanded="false"
+            aria-controls="moreFilters"
+          >
+            More filters
+            <span class="more-badge hidden" id="moreBadge">0</span>
+            <span id="moreArrow">▾</span>
+          </button>
+        </div>
+
+        <div class="filter-more hidden" id="moreFilters">
+          <div class="field">
+            <label for="sourceSelect">Source</label>
+            <select id="sourceSelect">
+              <option value="">All sources</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="regionSelect">Target Region</label>
+            <select id="regionSelect">
+              <option value="">All</option>
+              <option value="confirmed_shanghai">Confirmed Shanghai</option>
+              <option value="confirmed_yangtze_delta">Confirmed Jiangsu/Zhejiang</option>
+              <option value="confirmed_hong_kong">Confirmed Hong Kong</option>
+              <option value="confirmed_malaysia">Confirmed Malaysia</option>
+              <option value="confirmed_southeast_asia">Confirmed Southeast Asia</option>
+              <option value="unclassified">Unclassified</option>
+              <option value="excluded">Outside target areas</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ruleScoreSelect">Rule Score</label>
+            <select id="ruleScoreSelect" disabled title="Applies when the AI filter is Off.">
+              <option value="0">Any</option>
+              <option value="60">≥ 60</option>
+              <option value="80">≥ 80</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="limitSelect">Display Limit</label>
+            <select id="limitSelect">
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="200">200</option>
+              <option value="500" selected>500</option>
+              <option value="0">All</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="filter-summary" id="filterSummary" aria-live="polite">
+          <strong>Loading…</strong>
+        </div>
+      </section>
+
+      <section class="glass source-summary hidden" id="sourceSummarySection">
+        <div class="source-summary-head">
+          <h3>Active Sources</h3>
+          <span class="source-summary-hint">Click a source chip to filter · Favorites &amp; Applied are saved in this browser</span>
+        </div>
+        <div class="chips" id="sourceSummaryChips"></div>
+      </section>
+
+      <section class="notice glass hidden" id="coverageNotice"></section>
+
+      <div class="workspace" id="workspace">
+        <section class="job-list" id="jobList">
+          <div class="empty glass">Loading collected jobs…</div>
+        </section>
+
+        <div class="detail-backdrop hidden" id="detailBackdrop"></div>
+        <aside class="detail-pane glass hidden" id="detailPane" aria-label="Job details"></aside>
+      </div>
+    </main>
+
+    <script src="./portal.js" defer></script>
   </body>
 </html>

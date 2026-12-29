@@ -1,23 +1,17 @@
 {
-  "name": "对人民币",
-  "short_name": "对人民币",
-  "description": "一次看完常用外币兑人民币的价格和趋势",
-  "start_url": "./index.html",
+  "name": "JobsRSS Intelligence",
+  "short_name": "JobsRSS",
+  "description": "Cloud and cybersecurity opportunities ranked by MiniMax AI.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0d10",
-  "theme_color": "#0b0d10",
-  "lang": "zh-CN",
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
   "icons": [
     {
-      "src": "./icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }
