@@ -49,19 +49,25 @@
     not_fit: "Not fit",
   };
 
-  // Clear any legacy CNY FX service worker / cache left on returning browsers.
+  // Every project site on github.io shares one origin, so only the FX worker and
+  // caches that used to live under this site's own path may be removed here.
+  const LEGACY_CACHE_NAMES = new Set(["cny-fx-v1", "cny-fx-v2", "cny-fx-v3"]);
+
   function cleanupLegacyServiceWorkers() {
+    const siteScope = new URL("./", window.location.href).href;
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.getRegistrations().then((regs) => {
         regs.forEach((reg) => {
-          reg.unregister().catch(() => {});
+          if (reg.scope === siteScope) {
+            reg.unregister().catch(() => {});
+          }
         });
       }).catch(() => {});
     }
     if ("caches" in window) {
       caches.keys().then((keys) => {
         keys.forEach((key) => {
-          if (key.startsWith("cny-fx")) {
+          if (LEGACY_CACHE_NAMES.has(key)) {
             caches.delete(key).catch(() => {});
           }
         });

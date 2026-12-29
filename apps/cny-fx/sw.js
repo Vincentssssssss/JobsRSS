@@ -1,4 +1,4 @@
-const CACHE = "cny-fx-v3";
+const CACHE = "cny-fx-standalone-v1";
 const SHELL = [
   "./",
   "./index.html",
